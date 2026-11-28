@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Glass Start",
+  "version": "1.1.0",
+  "description": "SearchView — минималистичная новая вкладка: часы+погода, поиск, ИИ (Perplexity/ChatGPT/Leo), заметки, задачи, быстрые ссылки.",
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "permissions": [
+    "storage",
+    "search",
+    "favicon"
+  ],
+  "host_permissions": [
+    "https://api.open-meteo.com/*",
+    "https://geocoding-api.open-meteo.com/*",
+    "https://api.openai.com/*",
+    "https://api.perplexity.ai/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  },
+  "minimum_chrome_version": "120"
+}

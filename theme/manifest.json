@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Glass Start Theme",
+  "version": "1.0.0",
+  "description": "Тёмная стеклянная тема в палитре Glass Start: графит, холодный серо-голубой и тёплый оранжевый акцент.",
+  "theme": {
+    "colors": {
+      "frame": [10, 12, 18],
+      "frame_inactive": [10, 12, 18],
+      "toolbar": [15, 18, 26],
+      "tab_text": [233, 237, 246],
+      "tab_background_text": [166, 176, 193],
+      "tab_text_inactive": [148, 158, 176],
+      "tab_background_text_inactive": [120, 130, 148],
+      "bookmark_text": [205, 213, 227],
+      "ntp_background": [7, 8, 12],
+      "ntp_text": [233, 237, 246],
+      "omnibox_background": [22, 26, 35],
+      "omnibox_text": [233, 237, 246],
+      "toolbar_button_icon": [205, 213, 227]
+    },
+    "properties": {
+      "ntp_logo_alternate": 1
+    }
+  }
+}

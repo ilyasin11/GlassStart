@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Glass Start</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-bg="gradient">
+  <!-- Фоновые слои -->
+  <div class="bg" id="bg" aria-hidden="true"></div>
+  <div class="bg-image" id="bgImage" aria-hidden="true"></div>
+  <div class="bg-veil" aria-hidden="true"></div>
+
+  <main class="shell">
+    <!-- Верх: логотип льва по центру -->
+    <header class="topbar">
+      <div class="topbar-center">
+        <a class="logo" href="newtab.html" aria-label="Glass Start — обновить страницу" title="Glass Start">
+          <img class="logo-mark" src="icons/32.png" alt="" width="34" height="34">
+        </a>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="openSettings" type="button" aria-label="Настройки (Ctrl+,)" title="Настройки (Ctrl+,)">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.87-.34 1.65 1.65 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 8.9 19.3a1.65 1.65 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.7 15a1.65 1.65 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.7 8.9a1.65 1.65 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.7a1.65 1.65 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.65 1.65 0 0 0 15.1 4.7a1.65 1.65 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.3 9v.09a1.65 1.65 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09A1.65 1.65 0 0 0 19.4 15Z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Напоминание о резервной копии -->
+    <section class="backup-banner card" id="backupBanner" hidden aria-labelledby="backupTitle">
+      <div class="backup-text">
+        <h2 class="backup-title" id="backupTitle">Пора сделать резервную копию</h2>
+        <p class="muted">Заметки, задачи, ссылки и настройки хранятся только в этом браузере. Скачайте JSON-файл, чтобы не потерять данные.</p>
+      </div>
+      <div class="backup-actions">
+        <button class="btn btn-primary" id="backupNow" type="button">Скачать JSON</button>
+        <button class="btn" id="backupLater" type="button">Позже</button>
+      </div>
+    </section>
+
+    <!-- 3-колонная сетка -->
+    <div class="layout" id="layout">
+      <!-- Левая колонка: Часы + Погода -->
+      <aside class="col col-left" id="colLeft" aria-label="Часы и погода"></aside>
+
+      <!-- Центральная колонка: Поиск, ИИ, Заметки, Задачи -->
+      <section class="col col-center" id="colCenter" aria-label="Основные виджеты"></section>
+
+      <!-- Правая колонка: Быстрые ссылки -->
+      <aside class="col col-right" id="colRight" aria-label="Быстрые ссылки"></aside>
+    </div>
+
+    <footer class="foot muted">
+      <span>Glass Start · данные не покидают браузер, кроме выбранных вами API</span>
+      <span id="footSync" class="foot-sync"></span>
+    </footer>
+  </main>
+
+  <!-- Шторка настроек справа -->
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="drawer" id="settingsDrawer" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" aria-hidden="true" tabindex="-1">
+    <header class="drawer-head">
+      <h2 id="settingsTitle">Настройки</h2>
+      <button class="icon-btn" id="closeSettings" type="button" aria-label="Закрыть настройки" title="Закрыть (Esc)">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M6 6l12 12M18 6 6 18"></path>
+        </svg>
+      </button>
+    </header>
+    <div class="drawer-body" id="settingsBody"></div>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <p class="noscript">Для работы Glass Start нужен JavaScript. Включите его в настройках Brave.</p>
+  </noscript>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
