@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Glass Start — цвет темы</title>
+  <link rel="stylesheet" href="css/theme-gen.css">
+</head>
+<body>
+  <main class="tg">
+    <header class="tg-head">
+      <a class="tg-back" href="newtab.html">← Назад</a>
+      <h1>Цвет верхней панели Brave</h1>
+    </header>
+
+    <p class="tg-note">Расширение не может менять тему браузера напрямую. Выберите цвет, скачайте manifest.json, замените его в папке <code>theme/</code> и обновите тему в <code>brave://extensions</code>.</p>
+
+    <section class="tg-preview" id="preview" aria-label="Предпросмотр">
+      <div class="pv-tabs">
+        <div class="pv-tab pv-tab-inactive">Другая вкладка</div>
+        <div class="pv-tab pv-tab-active" id="pvActive">Выбранная вкладка</div>
+        <div class="pv-tab pv-tab-inactive">Ещё одна</div>
+      </div>
+      <div class="pv-bar" id="pvBar">
+        <div class="pv-omni" id="pvOmni">glassstart.local</div>
+      </div>
+    </section>
+
+    <section class="tg-controls">
+      <label class="tg-row">
+        <span>Цвет toolbar</span>
+        <input type="color" id="colorInput" value="#161a26">
+        <code id="rgbOut">[22, 26, 38]</code>
+      </label>
+      <label class="tg-row">
+        <span>Яркость</span>
+        <input type="range" id="lightInput" min="4" max="40" step="0.5" value="12">
+        <code id="lightOut">12%</code>
+      </label>
+      <div class="tg-presets">
+        <button type="button" class="tg-btn" data-rgb="15,18,26">Было изначально</button>
+        <button type="button" class="tg-btn" data-rgb="22,26,38">Сейчас</button>
+        <button type="button" class="tg-btn" data-rgb="34,40,56">Ярче</button>
+      </div>
+      <label class="tg-row">
+        <span>Версия темы</span>
+        <input type="text" id="versionInput" value="1.1.2" maxlength="20">
+      </label>
+    </section>
+
+    <section class="tg-output">
+      <textarea id="jsonOut" readonly spellcheck="false" rows="22"></textarea>
+      <div class="tg-actions">
+        <button type="button" class="tg-btn tg-primary" id="copyBtn">Копировать</button>
+        <button type="button" class="tg-btn tg-primary" id="downloadBtn">Скачать manifest.json</button>
+        <span class="tg-status" id="status" role="status" aria-live="polite"></span>
+      </div>
+    </section>
+  </main>
+  <script src="js/theme-gen.js"></script>
+</body>
+</html>
