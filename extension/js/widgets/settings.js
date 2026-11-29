@@ -322,7 +322,7 @@ export function initSettings(ctx) {
     const bgBrightnessRange = document.createElement('input');
     bgBrightnessRange.type = 'range';
     bgBrightnessRange.min = '20';
-    bgBrightnessRange.max = '150';
+    bgBrightnessRange.max = '200';
     bgBrightnessRange.step = '1';
     bgBrightnessRange.value = String(settings.bgBrightness ?? 100);
     bgBrightnessRange.dataset.bgBrightness = '';

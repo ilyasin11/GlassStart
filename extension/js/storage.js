@@ -288,7 +288,7 @@ function normalizeSettings(raw) {
   settings.radius = Math.round(clampNumber(settings.radius, 4, 16, 8));
   settings.panelOpacity = Math.round(clampNumber(settings.panelOpacity, 20, 90, 62));
   settings.panelBlur = Math.round(clampNumber(settings.panelBlur, 0, 40, 18));
-  settings.bgBrightness = Math.round(clampNumber(settings.bgBrightness, 20, 150, 100));
+  settings.bgBrightness = Math.round(clampNumber(settings.bgBrightness, 20, 200, 100));
   settings.panelBrightness = Math.round(clampNumber(settings.panelBrightness, 50, 150, 100));
   settings.fontScale = Math.round(clampNumber(settings.fontScale, 80, 150, 100));
   settings.clock24 = Boolean(settings.clock24);
