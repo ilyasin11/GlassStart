@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 export const DEFAULT_AI_PROVIDERS = [
   { id: 'perplexity', title: 'Perplexity', url: 'https://www.perplexity.ai/search?q={query}', enabled: true },
   { id: 'chatgpt', title: 'ChatGPT', url: 'https://chatgpt.com/?q={query}', enabled: true },
@@ -37,3 +38,12 @@ export function normalizeAiProviders(list) {
   }
   return result;
 }
+=======
+// Реэкспорт функций нормализации провайдеров из storage.js
+export {
+  DEFAULT_AI_PROVIDERS,
+  isProviderId,
+  buildProviderUrl,
+  normalizeAiProviders,
+} from '../storage.js';
+>>>>>>> Stashed changes

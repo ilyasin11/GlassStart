@@ -26,6 +26,14 @@ const uid = () =>
     ? crypto.randomUUID()
     : `id-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 
+/** Стандартные ИИ-провайдеры (веб-режим). */
+export const DEFAULT_AI_PROVIDERS = [
+  { id: 'perplexity', title: 'Perplexity', url: 'https://www.perplexity.ai/search?q={query}', enabled: true, logo: '' },
+  { id: 'chatgpt', title: 'ChatGPT', url: 'https://chatgpt.com/?q={query}', enabled: true, logo: '' },
+  { id: 'deepseek', title: 'DeepSeek', url: 'https://chat.deepseek.com/', enabled: true, logo: '' },
+  { id: 'qwen', title: 'Qwen', url: 'https://chat.qwen.ai/', enabled: true, logo: '' },
+];
+
 export const DEFAULT_SETTINGS = {
   widgets: {
     clock: true,
@@ -37,29 +45,40 @@ export const DEFAULT_SETTINGS = {
     links: true,
   },
   order: [...WIDGET_IDS],
+  columns: {
+    clock: 'left',
+    weather: 'left',
+    search: 'center',
+    ai: 'center',
+    notes: 'center',
+    tasks: 'center',
+    links: 'right',
+  },
   city: 'Ярославль',
   clock24: true,
   showSeconds: false,
   searchEngine: 'default',
   radius: 8,
-  glassOpacity: 5,
+  panelOpacity: 62,
+  panelBlur: 18,
   accent: '#8fb4ff',
   accent2: '#ffa94d',
   background: { type: 'gradient', color: '#0b0e15', imageName: '' },
   ai: {
     apiEnabled: false,
-    provider: 'chatgpt',
+    provider: 'perplexity',
+    historyCollapsed: true,
     openaiKey: '',
     perplexityKey: '',
     openaiModel: 'gpt-5-mini',
     perplexityModel: 'sonar',
-    // Leo (локальная модель через Ollama / OpenAI-совместимый endpoint)
-    leoEndpoint: 'http://localhost:11434/v1/chat/completions',
-    leoModel: 'llama3.1:8b',
+    // AI providers (web mode + optional API mode for OpenAI/Perplexity)
+    providers: [...DEFAULT_AI_PROVIDERS],
   },
   sync: { enabled: false, url: '', token: '' },
   lastBackupAt: null,
   backupSnoozedAt: null,
+  disabled: false,
 };
 
 function defaultState() {
@@ -95,7 +114,7 @@ function defaultState() {
           'Поддерживаются заголовки, списки и **жирный** текст.',
           '',
           '- погода: Open-Meteo, без ключа',
-          '- ИИ: ссылка или собственный API-ключ',
+          '- ИИ: веб-режим или API (OpenAI/Perplexity)',
           '- бэкап: экспорт JSON в настройках',
         ].join('\n'),
         updatedAt: now,
@@ -195,20 +214,63 @@ function clampNumber(value, min, max, fallback) {
   return Math.min(max, Math.max(min, num));
 }
 
+/** Проверка ID провайдера. */
+export function isProviderId(id) {
+  return typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(id);
+}
+
+/** Построение URL провайдера с подстановкой {query}. */
+export function buildProviderUrl(template, query = '') {
+  if (typeof template !== 'string' || template.length > 2000) return '';
+  try {
+    const raw = template.trim();
+    const marker = '{query}';
+    const authority = /^https:\/\/([^/?#]+)(?:[/?#]|$)/i.exec(raw)?.[1];
+    if (!authority || authority.includes(marker) || raw.includes('\\')) return '';
+    const url = new URL(raw.replaceAll(marker, encodeURIComponent(query)));
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Нормализация списка провайдеров. */
+export function normalizeAiProviders(list) {
+  if (!Array.isArray(list)) return structuredClone(DEFAULT_AI_PROVIDERS);
+  const ids = new Set();
+  const result = [];
+  for (const item of list) {
+    if (result.length >= 24) break;
+    if (!item || !isProviderId(item.id) || item.id === 'leo' || ids.has(item.id)) continue;
+    const title = typeof item.title === 'string' ? item.title.trim().slice(0, 40) : '';
+    if (!title || !buildProviderUrl(item.url)) continue;
+    ids.add(item.id);
+    result.push({
+      id: item.id,
+      title,
+      url: item.url.trim(),
+      enabled: item.enabled !== false,
+      logo: typeof item.logo === 'string' ? item.logo.slice(0, 50000) : '',
+    });
+  }
+  return result;
+}
+
 function normalizeSettings(raw) {
   const settings = deepMerge(structuredClone(DEFAULT_SETTINGS), raw || {});
   settings.city = typeof settings.city === 'string' && settings.city.trim()
     ? settings.city.trim().slice(0, 80)
     : DEFAULT_SETTINGS.city;
   settings.radius = Math.round(clampNumber(settings.radius, 4, 16, 8));
-  settings.glassOpacity = Math.round(clampNumber(settings.glassOpacity, 2, 20, 6));
+  settings.panelOpacity = Math.round(clampNumber(settings.panelOpacity, 20, 90, 62));
+  settings.panelBlur = Math.round(clampNumber(settings.panelBlur, 0, 40, 18));
   settings.clock24 = Boolean(settings.clock24);
   settings.showSeconds = Boolean(settings.showSeconds);
   settings.accent = /^#[0-9a-f]{6}$/i.test(settings.accent) ? settings.accent : DEFAULT_SETTINGS.accent;
   settings.accent2 = /^#[0-9a-f]{6}$/i.test(settings.accent2) ? settings.accent2 : DEFAULT_SETTINGS.accent2;
 
   settings.background = deepMerge(DEFAULT_SETTINGS.background, settings.background || {});
-  if (!['gradient', 'solid', 'image'].includes(settings.background.type)) {
+  if (!['gradient', 'solid', 'image', 'video'].includes(settings.background.type)) {
     settings.background.type = 'gradient';
   }
   settings.background.color = /^#[0-9a-f]{6}$/i.test(settings.background.color)
@@ -230,26 +292,37 @@ function normalizeSettings(raw) {
     if (typeof settings.widgets[id] !== 'boolean') settings.widgets[id] = true;
   }
 
+  if (!isPlainObject(settings.columns)) settings.columns = {};
+  for (const id of WIDGET_IDS) {
+    const col = settings.columns[id];
+    settings.columns[id] = ['left', 'center', 'right'].includes(col)
+      ? col
+      : DEFAULT_SETTINGS.columns[id] || 'center';
+  }
+
   if (!['default', 'google', 'duckduckgo', 'yandex'].includes(settings.searchEngine)) {
     settings.searchEngine = 'default';
   }
 
   settings.ai = deepMerge(DEFAULT_SETTINGS.ai, settings.ai || {});
-  settings.ai.provider = settings.ai.provider === 'perplexity' ? 'perplexity' : 'chatgpt';
+  settings.ai.provider = typeof settings.ai.provider === 'string' ? settings.ai.provider : 'perplexity';
   settings.ai.apiEnabled = Boolean(settings.ai.apiEnabled);
+  settings.ai.historyCollapsed = Boolean(settings.ai.historyCollapsed);
   settings.ai.openaiKey = String(settings.ai.openaiKey || '').trim();
   settings.ai.perplexityKey = String(settings.ai.perplexityKey || '').trim();
   settings.ai.openaiModel = String(settings.ai.openaiModel || '').trim() || DEFAULT_SETTINGS.ai.openaiModel;
   settings.ai.perplexityModel =
     String(settings.ai.perplexityModel || '').trim() || DEFAULT_SETTINGS.ai.perplexityModel;
-  // Leo settings
-  settings.ai.leoEndpoint = String(settings.ai.leoEndpoint || '').trim() || DEFAULT_SETTINGS.ai.leoEndpoint;
-  settings.ai.leoModel = String(settings.ai.leoModel || '').trim() || DEFAULT_SETTINGS.ai.leoModel;
+
+  // Providers normalization
+  settings.ai.providers = normalizeAiProviders(settings.ai.providers);
 
   settings.sync = deepMerge(DEFAULT_SETTINGS.sync, settings.sync || {});
   settings.sync.enabled = Boolean(settings.sync.enabled);
   settings.sync.url = String(settings.sync.url || '').trim();
   settings.sync.token = String(settings.sync.token || '').trim();
+
+  settings.disabled = Boolean(settings.disabled);
 
   return settings;
 }
@@ -322,7 +395,7 @@ function normalizeHistory(list) {
     .filter(isPlainObject)
     .map((entry) => ({
       id: typeof entry.id === 'string' && entry.id ? entry.id : uid(),
-      provider: entry.provider === 'perplexity' ? 'perplexity' : 'chatgpt',
+      provider: entry.provider === 'perplexity' ? 'perplexity' : entry.provider === 'chatgpt' ? 'chatgpt' : entry.provider === 'deepseek' ? 'deepseek' : entry.provider === 'qwen' ? 'qwen' : 'chatgpt',
       mode: entry.mode === 'api' ? 'api' : 'link',
       prompt: String(entry.prompt || '').slice(0, 4000),
       answer: String(entry.answer || '').slice(0, 100000),
@@ -331,6 +404,8 @@ function normalizeHistory(list) {
         : [],
       error: String(entry.error || '').slice(0, 500),
       createdAt: typeof entry.createdAt === 'string' ? entry.createdAt : new Date().toISOString(),
+      // Store display name for historical entries from deleted providers
+      displayName: typeof entry.displayName === 'string' ? entry.displayName.slice(0, 40) : '',
     }))
     .filter((entry) => entry.prompt)
     .slice(-HISTORY_LIMIT);

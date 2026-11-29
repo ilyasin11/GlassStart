@@ -41,15 +41,17 @@ export function mount(root, ctx) {
     <div class="cw-date" data-date></div>
     <div class="cw-divider"></div>
     <div class="cw-weather" data-weather>
-      <span class="cw-w-icon" data-wicon aria-hidden="true"></span>
-      <div class="cw-w-temp-block">
-        <div class="cw-w-temp" data-wtemp></div>
-        <div class="cw-w-feels muted" data-wfeels></div>
-      </div>
-      <div class="cw-w-place">
-        <div class="cw-w-city" data-wcity></div>
-        <div class="cw-w-desc" data-wdesc></div>
-      </div>
+      <a class="cw-weather-link" data-weather-link href="#" target="_blank" rel="noopener noreferrer" title="Открыть погоду">
+        <span class="cw-w-icon" data-wicon aria-hidden="true"></span>
+        <div class="cw-w-temp-block">
+          <div class="cw-w-temp" data-wtemp></div>
+          <div class="cw-w-feels muted" data-wfeels></div>
+        </div>
+        <div class="cw-w-place">
+          <div class="cw-w-city" data-wcity></div>
+          <div class="cw-w-desc" data-wdesc></div>
+        </div>
+      </a>
       <button class="icon-btn cw-refresh" type="button" data-refresh aria-label="Обновить погоду" title="Обновить">↻</button>
     </div>
     <ul class="cw-forecast" data-forecast></ul>
@@ -68,8 +70,20 @@ export function mount(root, ctx) {
   const wdescEl = root.querySelector('[data-wdesc]');
   const forecastEl = root.querySelector('[data-forecast]');
   const wupdatedEl = root.querySelector('[data-wupdated]');
+  const weatherLink = root.querySelector('[data-weather-link]');
   const refreshBtn = root.querySelector('[data-refresh]');
   const errorEl = root.querySelector('[data-error]');
+
+  function weatherUrl(city) {
+    return `https://www.google.com/search?q=${encodeURIComponent(`погода ${city}`)}`;
+  }
+
+  function updateWeatherLink(city) {
+    const place = String(city || store.state.settings.city || '').trim();
+    if (!place) return;
+    weatherLink.href = weatherUrl(place);
+    weatherLink.title = `Открыть погоду: ${place}`;
+  }
 
   let alive = true, reqSeq = 0, lastCity = store.state.settings.city, lastFailed = false;
 
@@ -91,6 +105,7 @@ export function mount(root, ctx) {
     const [emoji, desc] = describe(cur.weather_code);
     const place = cache.place?.name || cache.city;
     const country = cache.place?.country ? `, ${cache.place.country}` : '';
+    updateWeatherLink(place);
 
     wiconEl.textContent = emoji;
     wtempEl.textContent = formatTemp(cur.temperature_2m);
@@ -119,6 +134,7 @@ export function mount(root, ctx) {
 
   function renderWeatherError(msg, canRetry) {
     hideError();
+    updateWeatherLink(store.state.settings.city);
     forecastEl.replaceChildren();
     wiconEl.textContent = '⚠️'; wtempEl.textContent = '—'; wfeelsEl.textContent = ''; wcityEl.textContent = ''; wdescEl.textContent = '';
     const li = document.createElement('li'); li.className = 'error-box'; li.style.margin = '0'; li.style.padding = '8px 10px';
@@ -169,7 +185,7 @@ export function mount(root, ctx) {
     else renderClock();
   });
 
-  renderClock(); load(false);
+  renderClock(); updateWeatherLink(store.state.settings.city); load(false);
   const tick = setInterval(renderClock, 1000);
   return () => { alive = false; reqSeq++; clearInterval(tick); window.removeEventListener('online', () => {}); unsub(); };
 }

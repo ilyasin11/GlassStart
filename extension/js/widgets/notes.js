@@ -1,6 +1,8 @@
 import { store } from '../storage.js';
 
-function esc(t) { return t.replace(/[&<>"]/g, c=>({ '&':'&','<':'<','>':'>','"':'"' }[c])); }
+function esc(t) {
+  return String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
 function md(t) {
   const inline = s => esc(s).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
   const ls = String(t||'').replace(/\r\n/g,'\n').split('\n');
@@ -18,22 +20,25 @@ function snip(b){ return String(b||'').split('\n').map(l=>l.replace(/^#+\s*/,'')
 export function mount(root, ctx) {
   root.classList.add('notes');
   root.innerHTML = `
-    <div class="card-head"><h2 class="card-title">Заметки</h2></div>
+    <div class="card-head">
+      <h2 class="card-title">Заметки</h2>
+      <button class="btn btn-ghost note-new" type="button" data-new title="Создать заметку">+ Новая</button>
+    </div>
+    <div class="notes-list" data-list role="list" aria-label="Список заметок"></div>
     <div class="notes-toolbar">
-      <input class="input note-title" data-title maxlength="200" placeholder="Заголовок" aria-label="Заголовок">
+      <input class="input note-title" data-title maxlength="200" placeholder="Заголовок" aria-label="Заголовок заметки">
       <div class="segmented" role="group" aria-label="Режим">
         <button class="seg is-active" type="button" data-mode="edit" aria-pressed="true">Редактор</button>
         <button class="seg" type="button" data-mode="preview" aria-pressed="false">Просмотр</button>
       </div>
-      <button class="icon-btn" type="button" data-new aria-label="Новая заметка" title="Новая">+</button>
-      <button class="icon-btn" type="button" data-del aria-label="Удалить заметку" title="Удалить">🗑</button>
+      <button class="icon-btn note-del" type="button" data-del aria-label="Удалить заметку" title="Удалить заметку">×</button>
     </div>
     <textarea class="input notes-text" data-body placeholder="Markdown: # заголовки, списки, **жирный**" aria-label="Текст заметки"></textarea>
     <div class="notes-preview" data-preview hidden></div>
     <div class="notes-status muted" data-status aria-live="polite"></div>
     <div class="error-box" data-error hidden></div>`;
 
-  const toolbar = root.querySelector('.notes-toolbar');
+  const listEl = root.querySelector('[data-list]');
   const titleIn = root.querySelector('[data-title]');
   const bodyIn = root.querySelector('[data-body]');
   const preview = root.querySelector('[data-preview]');
@@ -48,16 +53,72 @@ export function mount(root, ctx) {
   function hideErr(){ errorEl.hidden=true; errorEl.textContent=''; }
   function note(){ return store.state.notes.find(n=>n.id===activeId)||null; }
 
+  function renderList(){
+    listEl.replaceChildren();
+    const notes = store.state.notes;
+    if(!notes.length){
+      const p = document.createElement('p');
+      p.className = 'notes-empty muted';
+      p.textContent = 'Заметок нет. Нажмите «+ Новая».';
+      listEl.append(p);
+      return;
+    }
+    for(const n of notes){
+      const item = document.createElement('div');
+      item.className = 'notes-item' + (n.id === activeId ? ' is-active' : '');
+      item.dataset.id = n.id;
+      item.setAttribute('role','listitem');
+
+      const main = document.createElement('button');
+      main.type = 'button';
+      main.className = 'notes-item-main';
+      main.dataset.select = '';
+      const t = document.createElement('span');
+      t.className = 'notes-item-title';
+      t.textContent = (n.title || '').trim() || 'Без названия';
+      const s = document.createElement('span');
+      s.className = 'notes-item-snip';
+      s.textContent = snip(n.body);
+      main.append(t, s);
+
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'notes-item-x';
+      x.dataset.del = '';
+      x.title = 'Удалить заметку';
+      x.setAttribute('aria-label', `Удалить заметку «${(n.title || 'Без названия')}»`);
+      x.textContent = '×';
+
+      item.append(main, x);
+      listEl.append(item);
+    }
+  }
+
+  function syncActiveItem(){
+    if(!activeId) return;
+    const item = listEl.querySelector(`.notes-item[data-id="${CSS.escape(activeId)}"]`);
+    if(!item) return;
+    const t = item.querySelector('.notes-item-title');
+    const s = item.querySelector('.notes-item-snip');
+    if(t) t.textContent = titleIn.value.trim() || 'Без названия';
+    if(s) s.textContent = snip(bodyIn.value);
+  }
+
   function renderAll(){
     const n = note();
-    if(!n){ titleIn.value=''; bodyIn.value=''; preview.hidden=true; bodyIn.hidden=false; setStatus(''); return; }
+    if(!n){
+      titleIn.value=''; bodyIn.value=''; preview.hidden=true; bodyIn.hidden=false;
+      titleIn.disabled=true; bodyIn.disabled=true;
+      setStatus(''); renderList(); return;
+    }
+    titleIn.disabled=false; bodyIn.disabled=false;
     titleIn.value=n.title; bodyIn.value=n.body;
     if(mode==='preview'){ preview.innerHTML=md(bodyIn.value); preview.hidden=false; bodyIn.hidden=true; }
     else { preview.hidden=true; bodyIn.hidden=false; }
-    setStatus('Сохранено'); hideErr();
+    setStatus('Сохранено'); hideErr(); renderList();
   }
 
-  function sched(){ if(!activeId) return; pending=true; clearTimeout(saveTimer); saveTimer=setTimeout(flush,400); setStatus('Сохранение…'); }
+  function sched(){ if(!activeId) return; pending=true; clearTimeout(saveTimer); saveTimer=setTimeout(flush,400); setStatus('Сохранение…'); syncActiveItem(); }
   async function flush(){
     clearTimeout(saveTimer); saveTimer=null; if(!pending||!activeId) return; if(saving){pending=true;return;}
     const id=activeId, t=titleIn.value.slice(0,200), b=bodyIn.value; pending=false; saving=true;
@@ -66,9 +127,55 @@ export function mount(root, ctx) {
     finally{ saving=false; if(pending&&alive)sched(); }
   }
 
-  async function pick(id){ if(id===activeId)return; await flush(); activeId=id; hideErr(); renderAll(); }
-  async function create(){ await flush(); const n={id:crypto.randomUUID(),title:'Новая заметка',body:'',updatedAt:new Date().toISOString()}; try{await store.update(d=>d.notes.unshift(n),{source:'notes'}); activeId=n.id; mode='edit'; hideErr(); renderAll(); titleIn.focus(); titleIn.select(); }catch(e){showErr(`Создание: ${e.message}`);} }
-  async function del(){ const n=note(); if(!n)return; if(!confirm(`Удалить «${n.title||'Без названия'}»?`))return; clearTimeout(saveTimer);saveTimer=null;pending=false; const i=store.state.notes.findIndex(x=>x.id===n.id); try{await store.update(d=>d.notes=d.notes.filter(x=>x.id!==n.id),{source:'notes'}); const r=store.state.notes; activeId=r[Math.min(i,r.length-1)]?.id||null; hideErr(); renderAll(); ctx.toast('Удалено'); }catch(e){showErr(`Удаление: ${e.message}`);} }
+  async function pick(id){ if(!id||id===activeId)return; await flush(); activeId=id; hideErr(); renderAll(); }
+  async function create(){
+    await flush();
+    const n={id:crypto.randomUUID(),title:'Новая заметка',body:'',updatedAt:new Date().toISOString()};
+    try{
+      await store.update(d=>d.notes.unshift(n),{source:'notes'});
+      activeId=n.id; mode='edit'; hideErr(); renderAll();
+      titleIn.focus(); titleIn.select();
+    }catch(e){showErr(`Создание: ${e.message}`);}
+  }
+  async function remove(id){
+    const n = store.state.notes.find(x=>x.id===id);
+    if(!n) return;
+    const index = store.state.notes.findIndex(x=>x.id===id);
+    const snapshot = structuredClone(n);
+    const wasActive = id === activeId;
+    if(wasActive){ clearTimeout(saveTimer); saveTimer=null; pending=false; }
+    try{
+      await store.update(d=>{ d.notes=d.notes.filter(x=>x.id!==id); },{source:'notes'});
+      if(wasActive){
+        const rest = store.state.notes;
+        activeId = rest[Math.min(index,rest.length-1)]?.id || null;
+        renderAll();
+      } else {
+        renderList();
+      }
+      ctx.toast('Заметка удалена', {
+        action: 'Отменить',
+        onAction: async () => {
+          try{
+            await store.update(d=>{
+              if(!d.notes.some(x=>x.id===snapshot.id)) d.notes.splice(Math.min(index,d.notes.length),0,snapshot);
+            },{source:'notes'});
+            activeId = snapshot.id;
+            renderAll();
+            ctx.toast('Заметка восстановлена');
+          }catch(e){ showErr(`Восстановление: ${e.message}`); }
+        },
+      });
+    }catch(e){showErr(`Удаление: ${e.message}`);}
+  }
+  function del(){ if(activeId) void remove(activeId); }
+
+  listEl.addEventListener('click',(e)=>{
+    const delBtn = e.target.closest('[data-del]');
+    if(delBtn){ const item = delBtn.closest('.notes-item'); if(item) void remove(item.dataset.id); return; }
+    const selBtn = e.target.closest('[data-select]');
+    if(selBtn){ const item = selBtn.closest('.notes-item'); if(item) void pick(item.dataset.id); }
+  });
 
   titleIn.addEventListener('input',sched); bodyIn.addEventListener('input',()=>{sched(); if(mode==='preview')preview.innerHTML=md(bodyIn.value);});
   titleIn.addEventListener('blur',()=>flush()); bodyIn.addEventListener('blur',()=>flush());
@@ -78,9 +185,16 @@ export function mount(root, ctx) {
   root.querySelector('[data-del]').addEventListener('click',del);
 
   const onHide=()=>{if(pending)void flush();};
-  window.addEventListener('pagehide',onHide); document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&pending)void flush();});
+  const onVis=()=>{if(document.visibilityState==='hidden'&&pending)void flush();};
+  window.addEventListener('pagehide',onHide); document.addEventListener('visibilitychange',onVis);
 
-  store.subscribe(r=>{if(r==='sync-adopt'||r==='import'){clearTimeout(saveTimer);saveTimer=null;pending=false;renderAll();}});
+  store.subscribe(r=>{
+    if(r==='sync-adopt'||r==='import'){
+      clearTimeout(saveTimer);saveTimer=null;pending=false;
+      if(!store.state.notes.find(n=>n.id===activeId)) activeId=store.state.notes[0]?.id||null;
+      renderAll();
+    }
+  });
   renderAll();
-  return()=>{alive=false;clearTimeout(saveTimer);window.removeEventListener('pagehide',onHide);document.removeEventListener('visibilitychange',()=>{});};
+  return()=>{alive=false;clearTimeout(saveTimer);window.removeEventListener('pagehide',onHide);document.removeEventListener('visibilitychange',onVis);};
 }

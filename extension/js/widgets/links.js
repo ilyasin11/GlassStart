@@ -42,7 +42,7 @@ export function mount(root, ctx) {
       tx.append(tt,ht); a.append(ic,tx);
       const acts=document.createElement('div'); acts.className='tile-actions';
       const eb=document.createElement('button'); eb.className='mini-btn'; eb.type='button'; eb.textContent='✎'; eb.setAttribute('aria-label',`Изменить ${l.title}`); eb.onclick=()=>openForm(l);
-      const db=document.createElement('button'); db.className='mini-btn'; db.type='button'; db.textContent='✕'; db.setAttribute('aria-label',`Удалить ${l.title}`); db.onclick=async()=>{if(!confirm(`Удалить «${l.title}»?`))return;try{await store.update(d=>d.links=d.links.filter(x=>x.id!==l.id),{source:'links'});if(editId===l.id)closeForm();render();}catch(e){showErr(`Удаление: ${e.message}`);}};
+      const db=document.createElement('button'); db.className='mini-btn'; db.type='button'; db.textContent='✕'; db.setAttribute('aria-label',`Удалить ${l.title}`); db.onclick=async()=>{const index=i;const snapshot={...l};try{await store.update(d=>d.links=d.links.filter(x=>x.id!==l.id),{source:'links'});if(editId===l.id)closeForm();render();ctx.toast('Ссылка удалена',{action:'Отменить',onAction:async()=>{try{await store.update(d=>{if(!d.links.some(x=>x.id===snapshot.id))d.links.splice(Math.min(index,d.links.length),0,snapshot);},{source:'links'});render();ctx.toast('Ссылка восстановлена');}catch(e){showErr(`Восстановление: ${e.message}`);}}});}catch(e){showErr(`Удаление: ${e.message}`);}};
       acts.append(eb,db); tile.append(a,acts);
       tile.addEventListener('dragstart',e=>{dragId=l.id;tile.classList.add('is-dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',l.id);});
       tile.addEventListener('dragend',()=>{dragId=null;tile.classList.remove('is-dragging');grid.querySelectorAll('.is-drop-target').forEach(x=>x.classList.remove('is-drop-target'));});
@@ -51,7 +51,6 @@ export function mount(root, ctx) {
       tile.addEventListener('keydown',e=>{if(!e.altKey||(e.key!=='ArrowLeft'&&e.key!=='ArrowRight'))return;e.preventDefault();const d=e.key==='ArrowLeft'?-1:1;const ni=i+d;if(ni<0||ni>=store.state.links.length)return;const ids=store.state.links.map(x=>x.id);[ids[i],ids[ni]]=[ids[ni],ids[i]];store.update(d=>{const m=new Map(d.links.map(x=>[x.id,x]));d.links=ids.map(id=>m.get(id)).filter(Boolean);},{source:'links'});});
       grid.append(tile);
     });
-    const add=document.createElement('button'); add.className='link-tile link-add'; add.type='button'; add.textContent='+ Добавить'; add.onclick=()=>openForm(); grid.append(add);
   }
 
   root.querySelector('[data-add]').onclick=()=>openForm();

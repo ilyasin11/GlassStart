@@ -1,7 +1,6 @@
 import {
   WIDGET_IDS,
   downloadBackup,
-  getLastSync,
   hasSyncPermission,
   loadBackgroundImage,
   store,
@@ -31,19 +30,20 @@ const colCenter = document.getElementById('colCenter');
 const colRight = document.getElementById('colRight');
 const toastEl = document.getElementById('toast');
 const backupBanner = document.getElementById('backupBanner');
-const footSync = document.getElementById('footSync');
 const bgImageEl = document.getElementById('bgImage');
+const bgVideoEl = document.getElementById('bgVideo');
 
 let settingsApi = null;
 let mounted = [];
 let layoutSignature = '';
 let toastTimer = null;
 let bgUrl = null;
-let bgLoadedName = null;
+let bgLoadedKey = null;
 let bgToken = 0;
 
 const ctx = {
   toast,
+  confirm: confirmDialog,
   openSettings: () => settingsApi?.open(),
   refreshBackground: () => applyBackground(),
 };
@@ -55,13 +55,98 @@ function hexToRgb(hex) {
   return `${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}`;
 }
 
-function toast(message) {
-  toastEl.textContent = message;
-  toastEl.classList.add('is-visible');
+function hideToast() {
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 3400);
+  toastEl.classList.remove('is-visible', 'has-action');
 }
 
+function toast(message, options = {}) {
+  clearTimeout(toastTimer);
+  toastEl.replaceChildren();
+
+  const text = document.createElement('span');
+  text.className = 'toast-text';
+  text.textContent = message;
+  toastEl.append(text);
+
+  if (options.action && typeof options.onAction === 'function') {
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.className = 'toast-action';
+    action.textContent = options.action;
+    action.addEventListener('click', () => {
+      hideToast();
+      try { options.onAction(); } catch (error) { console.error('Glass Start: действие тоста', error); }
+    });
+    toastEl.append(action);
+    toastEl.classList.add('has-action');
+  }
+
+  toastEl.classList.add('is-visible');
+  toastTimer = setTimeout(hideToast, options.duration || 4200);
+}
+
+function confirmDialog(message, options = {}) {
+  const title = options.title || 'Подтвердите действие';
+  const okText = options.okText || 'Продолжить';
+  const cancelText = options.cancelText || 'Отмена';
+
+  return new Promise((resolve) => {
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+        <header class="modal-head"><h3 id="confirmTitle"></h3></header>
+        <div class="modal-body"><p class="confirm-text" id="confirmText"></p></div>
+        <footer class="modal-foot">
+          <button class="btn btn-ghost" type="button" data-cancel></button>
+          <button class="btn btn-primary" type="button" data-ok></button>
+        </footer>
+      </div>`;
+
+    overlay.querySelector('#confirmTitle').textContent = title;
+    overlay.querySelector('#confirmText').textContent = message;
+    const cancel = overlay.querySelector('[data-cancel]');
+    const ok = overlay.querySelector('[data-ok]');
+    cancel.textContent = cancelText;
+    ok.textContent = okText;
+    if (options.danger) ok.classList.add('btn-danger');
+
+    let done = false;
+    const close = (value) => {
+      if (done) return;
+      done = true;
+      overlay.classList.remove('is-open');
+      document.removeEventListener('keydown', onKey, true);
+      setTimeout(() => overlay.remove(), 180);
+      resolve(value);
+    };
+    const onKey = (event) => {
+      if (event.key === 'Escape') { event.preventDefault(); close(false); }
+    };
+
+    cancel.addEventListener('click', () => close(false));
+    ok.addEventListener('click', () => close(true));
+    overlay.addEventListener('click', (event) => { if (event.target === overlay) close(false); });
+    document.addEventListener('keydown', onKey, true);
+
+    document.body.append(overlay);
+    requestAnimationFrame(() => {
+      overlay.classList.add('is-open');
+      ok.focus();
+    });
+  });
+}
+ 
+// Non-blocking message to background script (fire-and-forget)
+function sendToBackground(message) {
+  try {
+    chrome.runtime.sendMessage(message);
+  } catch (e) {
+    // Ignore - background might not be ready
+  }
+}
+ 
 function applyAppearance() {
   const settings = store.state.settings;
   const root = document.documentElement;
@@ -70,30 +155,62 @@ function applyAppearance() {
   root.style.setProperty('--accent-2', settings.accent2);
   root.style.setProperty('--accent-rgb', hexToRgb(settings.accent));
   root.style.setProperty('--accent-2-rgb', hexToRgb(settings.accent2));
-  root.style.setProperty('--glass-alpha', String(settings.glassOpacity / 100));
+  root.style.setProperty('--panel-alpha', String(settings.panelOpacity / 100));
+  root.style.setProperty('--panel-blur', `${settings.panelBlur}px`);
+  root.style.setProperty('--glass-alpha', String(settings.panelOpacity / 100));
   root.style.setProperty('--bg-solid', settings.background.color);
   document.body.dataset.bg = settings.background.type;
+}
+
+function clearBackground() {
+  if (bgUrl) { URL.revokeObjectURL(bgUrl); bgUrl = null; }
+  bgLoadedKey = null;
+  bgImageEl.style.backgroundImage = '';
+  bgVideoEl.pause();
+  bgVideoEl.removeAttribute('src');
+  bgVideoEl.load();
+  bgVideoEl.hidden = true;
 }
 
 async function applyBackground() {
   const token = ++bgToken;
   const background = store.state.settings.background;
+  const wantsFile = (background.type === 'image' || background.type === 'video') && background.imageName;
 
-  if (background.type !== 'image' || !background.imageName) {
-    if (bgUrl) { URL.revokeObjectURL(bgUrl); bgUrl = null; }
-    bgLoadedName = null;
-    bgImageEl.style.backgroundImage = '';
+  if (!wantsFile) {
+    clearBackground();
     return;
   }
-  if (bgLoadedName === background.imageName && bgUrl) return;
+
+  const key = `${background.type}:${background.imageName}`;
+  if (bgLoadedKey === key && bgUrl) {
+    if (background.type === 'video') {
+      bgVideoEl.hidden = false;
+      bgVideoEl.play().catch(() => {});
+    }
+    return;
+  }
 
   try {
     const blob = await loadBackgroundImage();
     if (token !== bgToken || !blob) return;
     if (bgUrl) URL.revokeObjectURL(bgUrl);
     bgUrl = URL.createObjectURL(blob);
-    bgLoadedName = background.imageName;
-    bgImageEl.style.backgroundImage = `url("${bgUrl}")`;
+    bgLoadedKey = key;
+
+    const isVideo = background.type === 'video' || String(blob.type || '').startsWith('video/');
+    if (isVideo) {
+      bgImageEl.style.backgroundImage = '';
+      bgVideoEl.src = bgUrl;
+      bgVideoEl.hidden = false;
+      bgVideoEl.play().catch(() => {});
+    } else {
+      bgVideoEl.pause();
+      bgVideoEl.removeAttribute('src');
+      bgVideoEl.load();
+      bgVideoEl.hidden = true;
+      bgImageEl.style.backgroundImage = `url("${bgUrl}")`;
+    }
   } catch (error) {
     console.warn('Glass Start: не удалось загрузить фон', error);
   }
@@ -101,7 +218,7 @@ async function applyBackground() {
 
 function currentLayoutSignature() {
   const settings = store.state.settings;
-  return JSON.stringify([settings.order, settings.widgets]);
+  return JSON.stringify([settings.order, settings.widgets, settings.columns]);
 }
 
 function getColumnEl(column) {
@@ -125,7 +242,7 @@ function renderGrid() {
     const definition = WIDGETS[id];
     if (!definition || !definition.mount) return;
 
-    const columnEl = getColumnEl(definition.column);
+    const columnEl = getColumnEl(settings.columns[id] || definition.column);
     if (!columnEl) return;
 
     const card = document.createElement('section');
@@ -143,7 +260,7 @@ function renderGrid() {
     empty.style.gridColumn = '1 / -1';
     const text = document.createElement('p');
     text.className = 'empty';
-    text.textContent = 'Все виджеты выключены. Включите нужные в настройках.';
+    text.textContent = 'Все панели выключены. Включите нужные в настройках.';
     const button = document.createElement('button');
     button.className = 'btn btn-primary';
     button.type = 'button';
@@ -156,74 +273,143 @@ function renderGrid() {
   layoutSignature = currentLayoutSignature();
 }
 
-function updateFoot() {
-  const last = getLastSync();
-  if (!last.at) { footSync.textContent = ''; footSync.title = ''; return; }
-  const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(new Date(last.at));
-  footSync.textContent = last.ok ? `синхронизация: ок · ${time}` : 'синхронизация: ошибка';
-  footSync.title = last.message || '';
-}
-
 async function syncOnOpen() {
   const config = store.state.settings.sync;
   if (!config.enabled || !config.url) return;
 
   const permitted = await hasSyncPermission(config.url);
-  if (!permitted) {
-    footSync.textContent = 'синхронизация: нужно разрешение';
-    footSync.title = 'Откройте настройки и включите синхронизацию заново, чтобы выдать разрешение';
+  if (!permitted) return;
+
+  try {
+    const result = await syncNow({ silent: true });
+    if (result && result.ok === false) console.warn('Glass Start: синхронизация', result.message);
+  } catch (error) {
+    console.warn('Glass Start: синхронизация не удалась', error);
+  }
+}
+ 
+async function boot() {
+  console.log('[Glass Start] boot() started');
+ 
+  try {
+    await store.load();
+    console.log('[Glass Start] store loaded, disabled:', store.state.settings?.disabled);
+  } catch (e) {
+    console.error('[Glass Start] store.load() failed:', e);
+    // Continue with default state
+  }
+ 
+  // If disabled, try to navigate to default newtab via background script (non-blocking)
+  if (store.state.settings?.disabled) {
+    console.log('[Glass Start] disabled=true, navigating to chrome://newtab/');
+    sendToBackground('goto-default-newtab');
+    setTimeout(() => {
+      try { window.location.replace('chrome://newtab/'); } catch {}
+    }, 300);
     return;
   }
-
-  footSync.textContent = 'синхронизация…';
-  const result = await syncNow({ silent: true });
-  if (result && result.ok === false) {
-    footSync.textContent = 'синхронизация: ошибка';
-    footSync.title = result.message || '';
-  } else { updateFoot(); }
-}
-
-async function boot() {
-  await store.load();
-  applyAppearance();
-  await applyBackground();
-  renderGrid();
-  updateFoot();
-  checkBackupBanner();
-
-  settingsApi = initSettings(ctx);
-
-  document.getElementById('openSettings').addEventListener('click', () => settingsApi.open());
-  document.getElementById('backupNow').addEventListener('click', async () => {
-    try { await downloadBackup(); backupBanner.hidden = true; toast('Резервная копия скачана'); }
-    catch (error) { toast(`Не удалось скачать бэкап: ${error.message}`); }
-  });
-  document.getElementById('backupLater').addEventListener('click', async () => {
-    backupBanner.hidden = true;
-    try { await store.updateSettings({ backupSnoozedAt: new Date().toISOString() }, { source: 'backup' }); }
-    catch { /* игнор */ }
-  });
-
-  document.addEventListener('keydown', (event) => {
-    if ((event.ctrlKey || event.metaKey) && event.key === ',') { event.preventDefault(); settingsApi.open(); }
-  });
-
-  window.addEventListener('glassstart:sync-status', updateFoot);
-
-  store.subscribe((reason, detail) => {
-    if (reason === 'sync-adopt' || reason === 'import') {
-      applyAppearance(); applyBackground(); renderGrid(); checkBackupBanner(); updateFoot(); return;
+ 
+  try { applyAppearance(); console.log('[Glass Start] appearance applied'); } catch (e) { console.error('[Glass Start] applyAppearance failed:', e); }
+  try { await applyBackground(); console.log('[Glass Start] background applied'); } catch (e) { console.error('[Glass Start] applyBackground failed:', e); }
+  try { renderGrid(); console.log('[Glass Start] grid rendered'); } catch (e) { console.error('[Glass Start] renderGrid failed:', e); }
+  try { checkBackupBanner(); console.log('[Glass Start] backup banner checked'); } catch (e) { console.error('[Glass Start] checkBackupBanner failed:', e); }
+ 
+  try {
+    settingsApi = initSettings(ctx);
+    console.log('[Glass Start] settings initialized');
+  } catch (e) {
+    console.error('[Glass Start] initSettings failed:', e);
+  }
+ 
+  // Settings button
+  try {
+    const settingsBtn = document.getElementById('openSettings');
+    if (settingsBtn) {
+      settingsBtn.addEventListener('click', () => settingsApi?.open());
+      console.log('[Glass Start] settings button bound');
+    } else {
+      console.warn('[Glass Start] openSettings button not found');
     }
-    if (detail.source === 'settings' || reason === 'load') {
-      applyAppearance(); applyBackground();
-      const signature = currentLayoutSignature();
-      if (signature !== layoutSignature) renderGrid();
+  } catch (e) { console.error('[Glass Start] settings button bind failed:', e); }
+ 
+  // Default tab toggle button
+  try {
+    const defaultTabBtn = document.getElementById('openDefaultTab');
+    function updateDefaultTabBtn() {
+      const disabled = store.state.settings?.disabled;
+      if (!defaultTabBtn) return;
+      defaultTabBtn.setAttribute('aria-label', disabled ? 'Включить Glass Start' : 'Стандартная новая вкладка Brave');
+      defaultTabBtn.title = disabled ? 'Включить Glass Start' : 'Стандартная новая вкладка Brave';
+      defaultTabBtn.innerHTML = disabled
+        ? `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>`
+        : `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>`;
     }
-    if (detail.source === 'backup' || detail.source === 'settings') checkBackupBanner();
-    updateFoot();
-  });
+    if (defaultTabBtn) {
+      updateDefaultTabBtn();
+      defaultTabBtn.addEventListener('click', async () => {
+        try {
+          const next = !store.state.settings?.disabled;
+          await store.updateSettings({ disabled: next }, { source: 'toggle' });
+          updateDefaultTabBtn();
+          if (next) {
+            sendToBackground('goto-default-newtab');
+            setTimeout(() => { try { window.location.replace('chrome://newtab/'); } catch {} }, 300);
+          } else {
+            sendToBackground('reload-this-tab');
+            setTimeout(() => { try { window.location.reload(); } catch {} }, 300);
+          }
+        } catch (e) { console.error('[Glass Start] toggle click failed:', e); }
+      });
+      console.log('[Glass Start] default tab button bound');
+    } else {
+      console.warn('[Glass Start] openDefaultTab button not found');
+    }
+  } catch (e) { console.error('[Glass Start] default tab button setup failed:', e); }
+ 
+  // Backup buttons
+  try {
+    const backupNow = document.getElementById('backupNow');
+    const backupLater = document.getElementById('backupLater');
+    if (backupNow) backupNow.addEventListener('click', async () => {
+      try { await downloadBackup(); backupBanner.hidden = true; toast('Резервная копия скачана'); }
+      catch (error) { toast(`Не удалось скачать бэкап: ${error.message}`); }
+    });
+    if (backupLater) backupLater.addEventListener('click', async () => {
+      backupBanner.hidden = true;
+      try { await store.updateSettings({ backupSnoozedAt: new Date().toISOString() }, { source: 'backup' }); }
+      catch { /* игнор */ }
+    });
+    console.log('[Glass Start] backup buttons bound');
+  } catch (e) { console.error('[Glass Start] backup buttons failed:', e); }
+ 
+  // Ctrl+, for settings
+  try {
+    document.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === ',') { event.preventDefault(); settingsApi?.open(); }
+    });
+    console.log('[Glass Start] keydown listener added');
+  } catch (e) { console.error('[Glass Start] keydown listener failed:', e); }
+ 
+  // Store subscription
+  try {
+    store.subscribe((reason, detail) => {
+      try {
+        if (reason === 'sync-adopt' || reason === 'import') {
+          applyAppearance(); applyBackground(); renderGrid(); checkBackupBanner(); return;
+        }
+        if (detail.source === 'settings' || reason === 'load') {
+          applyAppearance(); applyBackground();
+          const signature = currentLayoutSignature();
+          if (signature !== layoutSignature) renderGrid();
+        }
+        if (detail.source === 'backup' || detail.source === 'settings') checkBackupBanner();
+      } catch (e) { console.error('[Glass Start] store subscription error:', e); }
+    });
+    console.log('[Glass Start] store subscription added');
+  } catch (e) { console.error('[Glass Start] store subscribe failed:', e); }
+ 
+  console.log('[Glass Start] boot() completed');
 
-  setInterval(updateFoot, 60000);
   syncOnOpen();
 }
 

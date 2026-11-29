@@ -1,4 +1,5 @@
 import {
+  buildProviderUrl,
   deleteBackgroundImage,
   downloadBackup,
   getLastSync,
@@ -14,12 +15,13 @@ import {
 const WIDGET_NAMES = {
   clock: 'Часы и погода',
   search: 'Поиск',
-  weather: 'Погода (в часах)',
   links: 'Быстрые ссылки',
   notes: 'Заметки',
   tasks: 'Задачи',
   ai: 'ИИ-поиск',
 };
+
+const COLUMN_NAMES = { left: 'Слева', center: 'Центр', right: 'Справа' };
 
 function formatDate(iso) {
   if (!iso) return 'ещё не делался';
@@ -107,11 +109,39 @@ function makeSecretField(value, placeholder, onCommit) {
   toggle.textContent = '👁';
   toggle.title = 'Показать или скрыть ключ';
   toggle.setAttribute('aria-label', 'Показать или скрыть ключ');
-  toggle.addEventListener('click', () => {
-    input.type = input.type === 'password' ? 'text' : 'password';
-  });
+  toggle.addEventListener('click', () => { input.type = input.type === 'password' ? 'text' : 'password'; });
   row.append(input, toggle);
   return row;
+}
+
+function makeRange(labelText, value, min, max, step, unit, onInput, onChange) {
+  const field = document.createElement('div');
+  field.className = 'field';
+  const head = document.createElement('div');
+  head.className = 'field-head';
+  const label = document.createElement('span');
+  label.className = 'field-label';
+  label.textContent = labelText;
+  const out = document.createElement('output');
+  out.textContent = `${value}${unit}`;
+  head.append(label, out);
+
+  const range = document.createElement('input');
+  range.type = 'range';
+  range.className = 'range';
+  range.min = String(min);
+  range.max = String(max);
+  range.step = String(step);
+  range.value = String(value);
+  range.setAttribute('aria-label', labelText);
+  range.addEventListener('input', () => {
+    out.textContent = `${range.value}${unit}`;
+    onInput(Number(range.value));
+  });
+  range.addEventListener('change', () => onChange(Number(range.value)));
+
+  field.append(head, range);
+  return field;
 }
 
 function makeStatus() {
@@ -152,6 +182,8 @@ export function initSettings(ctx) {
     let dragId = null;
 
     settings.order.forEach((id) => {
+      if (!WIDGET_NAMES[id]) return;
+
       const item = document.createElement('li');
       item.className = 'order-item';
       item.draggable = true;
@@ -172,8 +204,20 @@ export function initSettings(ctx) {
       track.setAttribute('aria-hidden', 'true');
       const name = document.createElement('span');
       name.className = 'order-name';
-      name.textContent = WIDGET_NAMES[id] || id;
+      name.textContent = WIDGET_NAMES[id];
       label.append(checkbox, track, name);
+
+      const column = document.createElement('select');
+      column.className = 'select col-select';
+      column.setAttribute('aria-label', `Колонка для «${WIDGET_NAMES[id]}»`);
+      for (const [value, text] of Object.entries(COLUMN_NAMES)) {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = text;
+        column.append(option);
+      }
+      column.value = settings.columns[id] || 'center';
+      column.addEventListener('change', () => save({ columns: { [id]: column.value } }));
 
       const buttons = document.createElement('div');
       buttons.className = 'order-buttons';
@@ -182,20 +226,18 @@ export function initSettings(ctx) {
       up.type = 'button';
       up.textContent = '↑';
       up.title = 'Выше';
-      up.setAttribute('aria-label', `Переместить «${WIDGET_NAMES[id] || id}» выше`);
+      up.setAttribute('aria-label', `Переместить «${WIDGET_NAMES[id]}» выше`);
       const down = document.createElement('button');
       down.className = 'mini-btn';
       down.type = 'button';
       down.textContent = '↓';
       down.title = 'Ниже';
-      down.setAttribute('aria-label', `Переместить «${WIDGET_NAMES[id] || id}» ниже`);
+      down.setAttribute('aria-label', `Переместить «${WIDGET_NAMES[id]}» ниже`);
       buttons.append(up, down);
 
-      item.append(grip, label, buttons);
+      item.append(grip, label, column, buttons);
 
-      checkbox.addEventListener('change', async () => {
-        await save({ widgets: { [id]: checkbox.checked } });
-      });
+      checkbox.addEventListener('change', () => save({ widgets: { [id]: checkbox.checked } }));
 
       const move = async (delta) => {
         const order = [...store.state.settings.order];
@@ -263,61 +305,18 @@ export function initSettings(ctx) {
       makeCheckRow('Показывать секунды', settings.showSeconds, (checked) => save({ showSeconds: checked })),
     );
 
-    // Радиус
-    const radiusField = document.createElement('div');
-    radiusField.className = 'field';
-    const radiusHead = document.createElement('div');
-    radiusHead.className = 'field-head';
-    const radiusLabel = document.createElement('span');
-    radiusLabel.className = 'field-label';
-    radiusLabel.textContent = 'Радиус скругления';
-    const radiusOut = document.createElement('output');
-    radiusOut.textContent = `${settings.radius} px`;
-    radiusHead.append(radiusLabel, radiusOut);
-    const radius = document.createElement('input');
-    radius.type = 'range';
-    radius.className = 'range';
-    radius.min = '4';
-    radius.max = '16';
-    radius.step = '1';
-    radius.value = String(settings.radius);
-    radius.setAttribute('aria-label', 'Радиус скругления в пикселях');
-    radius.addEventListener('input', () => {
-      radiusOut.textContent = `${radius.value} px`;
-      document.documentElement.style.setProperty('--radius', `${radius.value}px`);
-    });
-    radius.addEventListener('change', () => save({ radius: Number(radius.value) }));
-    radiusField.append(radiusHead, radius);
-    wrap.append(radiusField);
+    wrap.append(makeRange('Скругление', settings.radius, 4, 16, 1, ' px', (value) => {
+      document.documentElement.style.setProperty('--radius', `${value}px`);
+    }, (value) => save({ radius: value })));
 
-    // Прозрачность стекла
-    const glassField = document.createElement('div');
-    glassField.className = 'field';
-    const glassHead = document.createElement('div');
-    glassHead.className = 'field-head';
-    const glassLabel = document.createElement('span');
-    glassLabel.className = 'field-label';
-    glassLabel.textContent = 'Плотность стекла';
-    const glassOut = document.createElement('output');
-    glassOut.textContent = `${settings.glassOpacity}%`;
-    glassHead.append(glassLabel, glassOut);
-    const glass = document.createElement('input');
-    glass.type = 'range';
-    glass.className = 'range';
-    glass.min = '2';
-    glass.max = '20';
-    glass.step = '1';
-    glass.value = String(settings.glassOpacity);
-    glass.setAttribute('aria-label', 'Плотность стекла в процентах');
-    glass.addEventListener('input', () => {
-      glassOut.textContent = `${glass.value}%`;
-      document.documentElement.style.setProperty('--glass-alpha', String(Number(glass.value) / 100));
-    });
-    glass.addEventListener('change', () => save({ glassOpacity: Number(glass.value) }));
-    glassField.append(glassHead, glass);
-    wrap.append(glassField);
+    wrap.append(makeRange('Плотность панелей', settings.panelOpacity, 20, 90, 1, '%', (value) => {
+      document.documentElement.style.setProperty('--panel-alpha', String(value / 100));
+    }, (value) => save({ panelOpacity: value })));
 
-    // Акценты
+    wrap.append(makeRange('Размытие панелей', settings.panelBlur, 0, 40, 1, ' px', (value) => {
+      document.documentElement.style.setProperty('--panel-blur', `${value}px`);
+    }, (value) => save({ panelBlur: value })));
+
     const colors = document.createElement('div');
     colors.className = 'color-row';
 
@@ -356,7 +355,6 @@ export function initSettings(ctx) {
     });
     wrap.append(resetColors);
 
-    // Фон
     const bgLabel = document.createElement('div');
     bgLabel.className = 'field-label';
     bgLabel.textContent = 'Фон страницы';
@@ -365,8 +363,9 @@ export function initSettings(ctx) {
     radioRow.className = 'radio-row';
     const bgTypes = [
       ['gradient', 'Градиент'],
-      ['solid', 'Сплошной цвет'],
-      ['image', 'Своя картинка'],
+      ['solid', 'Цвет'],
+      ['image', 'Картинка / GIF'],
+      ['video', 'Видео'],
     ];
     const radios = [];
     for (const [value, label] of bgTypes) {
@@ -397,109 +396,106 @@ export function initSettings(ctx) {
     solid.className = 'color-input';
     solid.value = settings.background.color;
     solid.setAttribute('aria-label', 'Сплошной цвет фона');
-    solid.addEventListener('input', () => {
-      document.documentElement.style.setProperty('--bg-solid', solid.value);
-    });
+    solid.addEventListener('input', () => { document.documentElement.style.setProperty('--bg-solid', solid.value); });
     solid.addEventListener('change', () => save({ background: { color: solid.value } }));
     solidField.append(solidLabel, solid);
 
-    const imageField = document.createElement('div');
-    imageField.className = 'field';
-    const imageLabel = document.createElement('span');
-    imageLabel.className = 'field-label';
-    imageLabel.textContent = 'Картинка фона (хранится в IndexedDB)';
+    const fileField = document.createElement('div');
+    fileField.className = 'field';
+    const fileLabel = document.createElement('span');
+    fileLabel.className = 'field-label';
+    fileLabel.textContent = 'Файл фона (IndexedDB)';
 
     const thumbWrap = document.createElement('div');
     thumbWrap.className = 'bg-thumb-wrap';
-    const thumb = document.createElement('img');
-    thumb.className = 'bg-thumb';
-    thumb.alt = 'Текущий фон';
-    thumb.hidden = true;
 
-    const fileLabel = document.createElement('label');
-    fileLabel.className = 'btn file-btn';
-    fileLabel.textContent = 'Загрузить…';
+    const pickLabel = document.createElement('label');
+    pickLabel.className = 'btn file-btn';
+    pickLabel.textContent = 'Загрузить…';
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
-    fileInput.accept = 'image/*';
-    fileInput.setAttribute('aria-label', 'Загрузить картинку фона');
-    fileLabel.append(fileInput);
+    fileInput.accept = 'image/*,video/mp4,video/webm,video/ogg';
+    fileInput.setAttribute('aria-label', 'Загрузить картинку, GIF или видео фона');
+    pickLabel.append(fileInput);
 
     const removeBg = document.createElement('button');
     removeBg.className = 'btn btn-ghost';
     removeBg.type = 'button';
     removeBg.textContent = 'Убрать';
-    removeBg.hidden = settings.background.type !== 'image';
+    removeBg.hidden = !['image', 'video'].includes(settings.background.type) || !settings.background.imageName;
 
-    thumbWrap.append(thumb, fileLabel, removeBg);
-    imageField.append(imageLabel, thumbWrap);
+    thumbWrap.append(pickLabel, removeBg);
+    fileField.append(fileLabel, thumbWrap);
 
-    if (settings.background.type === 'image' && settings.background.imageName) {
+    const wantsPreview = ['image', 'video'].includes(settings.background.type) && settings.background.imageName;
+    if (wantsPreview) {
       loadBackgroundImage()
         .then((blob) => {
-          if (!blob || !thumb.isConnected) return;
+          if (!blob || !thumbWrap.isConnected) return;
           if (thumbUrl) URL.revokeObjectURL(thumbUrl);
           thumbUrl = URL.createObjectURL(blob);
-          thumb.src = thumbUrl;
-          thumb.hidden = false;
+          const isVideo = String(blob.type || '').startsWith('video/');
+          const preview = document.createElement(isVideo ? 'video' : 'img');
+          preview.className = 'bg-thumb';
+          preview.src = thumbUrl;
+          if (isVideo) {
+            preview.muted = true;
+            preview.loop = true;
+            preview.autoplay = true;
+            preview.playsInline = true;
+            preview.play().catch(() => {});
+          } else {
+            preview.alt = 'Текущий фон';
+          }
+          thumbWrap.prepend(preview);
         })
-        .catch(() => {
-          /* превью не критично */
-        });
+        .catch(() => { /* превью не критично */ });
     }
 
     fileInput.addEventListener('change', async () => {
       const file = fileInput.files?.[0];
       if (!file) return;
-      if (!file.type.startsWith('image/')) {
-        ctx.toast('Выберите файл изображения');
-        return;
-      }
-      if (file.size > 10 * 1024 * 1024) {
-        ctx.toast('Картинка больше 10 МБ — выберите файл поменьше');
+      const isVideo = file.type.startsWith('video/');
+      const isImage = file.type.startsWith('image/');
+      if (!isVideo && !isImage) { ctx.toast('Выберите картинку, GIF или видео'); return; }
+      const limit = isVideo ? 60 * 1024 * 1024 : 12 * 1024 * 1024;
+      if (file.size > limit) {
+        ctx.toast(isVideo ? 'Видео больше 60 МБ — выберите файл поменьше' : 'Картинка больше 12 МБ — выберите файл поменьше');
         return;
       }
       try {
         await saveBackgroundImage(file);
         await store.updateSettings(
-          { background: { type: 'image', imageName: file.name } },
+          { background: { type: isVideo ? 'video' : 'image', imageName: file.name } },
           { source: 'settings' },
         );
         ctx.refreshBackground();
-        ctx.toast('Фон обновлён');
+        ctx.toast(isVideo ? 'Видео-фон установлен' : 'Фон установлен');
         rerender();
-      } catch (error) {
-        ctx.toast(`Не удалось сохранить фон: ${error.message}`);
-      }
+      } catch (error) { ctx.toast(`Не удалось сохранить фон: ${error.message}`); }
     });
 
     removeBg.addEventListener('click', async () => {
       try {
         await deleteBackgroundImage();
-        await store.updateSettings(
-          { background: { type: 'gradient', imageName: '' } },
-          { source: 'settings' },
-        );
+        await store.updateSettings({ background: { type: 'gradient', imageName: '' } }, { source: 'settings' });
         ctx.refreshBackground();
         ctx.toast('Фон убран');
         rerender();
-      } catch (error) {
-        ctx.toast(`Не удалось убрать фон: ${error.message}`);
-      }
+      } catch (error) { ctx.toast(`Не удалось убрать фон: ${error.message}`); }
     });
 
     const bgHint = document.createElement('p');
     bgHint.className = 'settings-hint muted';
-    bgHint.textContent = 'Картинка не покидает браузер: она сохраняется в IndexedDB профиля.';
+    bgHint.textContent = 'Картинка, GIF или видео не покидают браузер: файл хранится в IndexedDB профиля.';
 
     const bgWrap = document.createElement('div');
     bgWrap.className = 'settings-grid';
-    bgWrap.append(bgLabel, radioRow, solidField, imageField, bgHint);
+    bgWrap.append(bgLabel, radioRow, solidField, fileField, bgHint);
 
     function updateBgVisibility() {
       solidField.hidden = !radios.find((radio) => radio.value === 'solid')?.checked;
-      imageField.hidden = !radios.find((radio) => radio.value === 'image')?.checked;
-      removeBg.hidden = settings.background.type !== 'image' || !settings.background.imageName;
+      fileField.hidden = !['image', 'video'].includes(settings.background.type);
     }
     updateBgVisibility();
 
@@ -518,27 +514,6 @@ export function initSettings(ctx) {
       ),
     );
 
-    // Leo (локальная модель) settings
-    wrap.append(
-      makeField(
-        'Leo endpoint (Ollama / OpenAI-совместимый)',
-        makeTextInput(settings.ai.leoEndpoint, 'http://localhost:11434/v1/chat/completions', (value) => {
-          save({ ai: { leoEndpoint: value.trim() || 'http://localhost:11434/v1/chat/completions' } });
-        }, { maxLength: 200, inputmode: 'url', ariaLabel: 'Leo endpoint' }),
-      ),
-      makeField(
-        'Модель Leo',
-        makeTextInput(settings.ai.leoModel, 'llama3.1:8b', (value) => {
-          save({ ai: { leoModel: value.trim() || 'llama3.1:8b' } });
-        }, { maxLength: 80, ariaLabel: 'Leo model' }),
-      ),
-    );
-
-    const leoHint = document.createElement('p');
-    leoHint.className = 'settings-hint muted';
-    leoHint.textContent = 'Leo работает через локальный Ollama или любой OpenAI-совместимый endpoint. Если endpoint не задан — в виджете будет подсказка открыть Leo в боковой панели Brave.';
-    wrap.append(leoHint);
-
     const warning = document.createElement('div');
     warning.className = 'warning';
     const icon = document.createElement('span');
@@ -546,33 +521,15 @@ export function initSettings(ctx) {
     icon.textContent = '⚠';
     const warningText = document.createElement('span');
     warningText.textContent =
-      'Ключи API хранятся локально в chrome.storage.local в открытом виде. Любой с доступом к профилю их увидит. Ключи не в экспорт/синхронизацию и уходят только на api.openai.com / api.perplexity.ai.';
+      'Ключи API хранятся локально в chrome.storage.local в открытом виде. Любой с доступом к профилю их увидит. Ключи не попадают в экспорт/синхронизацию и уходят только на api.openai.com / api.perplexity.ai.';
     warning.append(icon, warningText);
     wrap.append(warning);
 
     wrap.append(
-      makeField(
-        'Ключ OpenAI',
-        makeSecretField(settings.ai.openaiKey, 'sk-…', (value) => save({ ai: { openaiKey: value } })),
-      ),
-      makeField(
-        'Модель OpenAI',
-        makeTextInput(settings.ai.openaiModel, 'gpt-5-mini', (value) => {
-          save({ ai: { openaiModel: value || 'gpt-5-mini' } });
-        }, { maxLength: 80, ariaLabel: 'Модель OpenAI' }),
-      ),
-      makeField(
-        'Ключ Perplexity',
-        makeSecretField(settings.ai.perplexityKey, 'pplx-…', (value) =>
-          save({ ai: { perplexityKey: value } }),
-        ),
-      ),
-      makeField(
-        'Модель Perplexity',
-        makeTextInput(settings.ai.perplexityModel, 'sonar', (value) => {
-          save({ ai: { perplexityModel: value || 'sonar' } });
-        }, { maxLength: 80, ariaLabel: 'Модель Perplexity' }),
-      ),
+      makeField('Ключ OpenAI', makeSecretField(settings.ai.openaiKey, 'sk-…', (value) => save({ ai: { openaiKey: value } }))),
+      makeField('Модель OpenAI', makeTextInput(settings.ai.openaiModel, 'gpt-5-mini', (value) => save({ ai: { openaiModel: value || 'gpt-5-mini' } }), { maxLength: 80, ariaLabel: 'Модель OpenAI' })),
+      makeField('Ключ Perplexity', makeSecretField(settings.ai.perplexityKey, 'pplx-…', (value) => save({ ai: { perplexityKey: value } }))),
+      makeField('Модель Perplexity', makeTextInput(settings.ai.perplexityModel, 'sonar', (value) => save({ ai: { perplexityModel: value || 'sonar' } }), { maxLength: 80, ariaLabel: 'Модель Perplexity' })),
     );
 
     const hint = document.createElement('p');
@@ -580,7 +537,335 @@ export function initSettings(ctx) {
     hint.textContent = 'Модели можно менять: актуальный список в доках OpenAI и Perplexity. Perplexity использует /chat/completions.';
     wrap.append(hint);
 
+    wrap.append(renderAiProvidersEditor());
+
     return wrap;
+  }
+
+  function renderAiProvidersEditor() {
+    const section = document.createElement('section');
+    section.className = 'settings-section';
+    const heading = document.createElement('h3');
+    heading.className = 'settings-title';
+    heading.textContent = 'Сервисы ИИ-поиска';
+    section.append(heading);
+
+    const hint = document.createElement('p');
+    hint.className = 'settings-hint muted';
+    hint.textContent = 'Порядок здесь определяет порядок вкладок. Сервисы с {query} отправляют запрос, без {query} — просто открывают чат.';
+    section.append(hint);
+
+    const list = document.createElement('div');
+    list.className = 'ai-providers-list';
+    list.id = 'aiProvidersList';
+
+    const providers = store.state.settings.ai.providers;
+    const defaults = [
+      { id: 'perplexity', title: 'Perplexity', url: 'https://www.perplexity.ai/search?q={query}', enabled: true, logo: '' },
+      { id: 'chatgpt', title: 'ChatGPT', url: 'https://chatgpt.com/?q={query}', enabled: true, logo: '' },
+      { id: 'deepseek', title: 'DeepSeek', url: 'https://chat.deepseek.com/', enabled: true, logo: '' },
+      { id: 'qwen', title: 'Qwen', url: 'https://chat.qwen.ai/', enabled: true, logo: '' },
+    ];
+
+    const renderList = () => {
+      list.innerHTML = '';
+      providers.forEach((p, idx) => {
+        const isDefault = defaults.some((item) => item.id === p.id);
+        const row = document.createElement('div');
+        row.className = 'ai-provider-row';
+        row.dataset.id = p.id;
+        row.innerHTML = `
+          <div class="ai-provider-logo" aria-hidden="true"></div>
+          <div class="ai-provider-info">
+            <strong class="ai-provider-title"></strong>
+            <span class="muted ai-provider-url"></span>
+          </div>
+          <div class="ai-provider-controls">
+            <label class="check-row" style="margin:0;">
+              <input type="checkbox" ${p.enabled ? 'checked' : ''} data-action="toggle" data-idx="${idx}" aria-label="Показывать в виджете">
+              <span>В виджете</span>
+            </label>
+            <button class="mini-btn" data-action="up" data-idx="${idx}" title="Выше" ${idx === 0 ? 'disabled' : ''}>↑</button>
+            <button class="mini-btn" data-action="down" data-idx="${idx}" title="Ниже" ${idx === providers.length - 1 ? 'disabled' : ''}>↓</button>
+            <button class="mini-btn" data-action="edit" data-idx="${idx}" title="Изменить">✎</button>
+            ${!isDefault ? `<button class="mini-btn btn-danger" data-action="delete" data-idx="${idx}" title="Удалить">🗑</button>` : ''}
+            ${isDefault ? `<button class="mini-btn btn-ghost" data-action="reset" data-idx="${idx}" title="Вернуть исходные настройки">↺</button>` : ''}
+          </div>
+        `;
+        row.querySelector('.ai-provider-title').textContent = p.title;
+        row.querySelector('.ai-provider-url').textContent = p.url;
+        const logoEl = row.querySelector('.ai-provider-logo');
+        if (p.logo) {
+          const img = document.createElement('img');
+          img.src = p.logo;
+          img.alt = '';
+          img.width = 20;
+          img.height = 20;
+          img.style.borderRadius = '3px';
+          logoEl.append(img);
+        } else {
+          logoEl.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="20" height="20" rx="4" fill="currentColor" opacity="0.15"/><text x="50%" y="55%" dominant-baseline="central" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">${p.title.trim().charAt(0).toUpperCase()}</text></svg>`;
+        }
+        list.append(row);
+      });
+
+      if (!providers.length) {
+        const empty = document.createElement('p');
+        empty.className = 'muted';
+        empty.style.padding = '8px';
+        empty.textContent = 'Список пуст. Добавьте сервис кнопкой ниже.';
+        list.append(empty);
+      }
+    };
+
+    renderList();
+
+    list.addEventListener('click', async (event) => {
+      const btn = event.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const idx = Number.parseInt(btn.dataset.idx, 10);
+
+      if (action === 'toggle') {
+        providers[idx].enabled = btn.checked;
+        await save({ ai: { providers: structuredClone(providers) } });
+        renderList();
+        return;
+      }
+      if (action === 'up' && idx > 0) {
+        [providers[idx - 1], providers[idx]] = [providers[idx], providers[idx - 1]];
+        await save({ ai: { providers: structuredClone(providers) } });
+        renderList();
+        return;
+      }
+      if (action === 'down' && idx < providers.length - 1) {
+        [providers[idx], providers[idx + 1]] = [providers[idx + 1], providers[idx]];
+        await save({ ai: { providers: structuredClone(providers) } });
+        renderList();
+        return;
+      }
+      if (action === 'reset') {
+        const def = defaults.find((item) => item.id === providers[idx].id);
+        if (def) {
+          providers[idx] = { ...def, logo: providers[idx].logo };
+          await save({ ai: { providers: structuredClone(providers) } });
+          renderList();
+        }
+        return;
+      }
+      if (action === 'delete') {
+        const ok = await ctx.confirm(`Удалить сервис «${providers[idx].title}»?`, {
+          title: 'Удалить сервис',
+          okText: 'Удалить',
+          danger: true,
+        });
+        if (!ok) return;
+        providers.splice(idx, 1);
+        await save({ ai: { providers: structuredClone(providers) } });
+        renderList();
+        return;
+      }
+      if (action === 'edit') openEditModal(idx);
+    });
+
+    const addBtn = document.createElement('button');
+    addBtn.className = 'btn btn-primary';
+    addBtn.type = 'button';
+    addBtn.textContent = '+ Добавить сервис';
+    addBtn.style.marginTop = '8px';
+    addBtn.addEventListener('click', () => openEditModal(null));
+
+    section.append(list, addBtn);
+    return section;
+
+    function openEditModal(editIdx = null) {
+      const isNew = editIdx === null;
+      const p = editIdx !== null ? providers[editIdx] : null;
+      const isDefault = Boolean(p && defaults.some((item) => item.id === p.id));
+
+      const modal = document.createElement('div');
+      modal.className = 'modal-overlay';
+      modal.innerHTML = `
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+          <header class="modal-head">
+            <h3 id="modalTitle">${isNew ? 'Добавить сервис' : isDefault ? 'Изменить сервис' : 'Редактировать сервис'}</h3>
+            <button class="icon-btn" type="button" data-close aria-label="Закрыть">×</button>
+          </header>
+          <form class="modal-body" id="providerForm">
+            <div class="field">
+              <label class="field-label">ID (только для нового)</label>
+              <input class="input" type="text" name="id" maxlength="63" placeholder="my-service" ${isNew ? '' : 'disabled'} aria-label="ID сервиса">
+              <p class="settings-hint muted" style="margin-top:4px;">Только латиница, цифры, дефис. Нельзя изменить после создания.</p>
+            </div>
+            <div class="field">
+              <label class="field-label">Название</label>
+              <input class="input" type="text" name="title" maxlength="40" placeholder="Название" required aria-label="Название">
+            </div>
+            <div class="field">
+              <label class="field-label">HTTPS-адрес чата</label>
+              <input class="input" type="url" name="url" maxlength="2000" placeholder="https://example.com/search?q={query}" required aria-label="Адрес">
+              <p class="settings-hint muted" style="margin-top:4px;">Используйте <code>{query}</code> для подстановки запроса. Без шаблона — просто откроет сайт.</p>
+            </div>
+            <div class="field">
+              <label class="field-label">Логотип (PNG/JPEG/WebP, до 2 МБ)</label>
+              <div class="logo-preview-wrap">
+                <div class="logo-preview" aria-hidden="true"></div>
+                <label class="btn file-btn" style="margin-top:4px;">Выбрать файл…<input type="file" name="logo" accept="image/png,image/jpeg,image/webp" style="display:none;"></label>
+                <button class="btn btn-ghost mini-btn" type="button" name="removeLogo" hidden style="margin-top:4px;">Удалить логотип</button>
+              </div>
+            </div>
+            <div class="field">
+              <label class="check-row" style="margin:0;">
+                <input type="checkbox" name="enabled" checked>
+                <span>Показывать в виджете</span>
+              </label>
+            </div>
+            <div class="error-box" style="display:none;"></div>
+          </form>
+          <footer class="modal-foot">
+            <button class="btn btn-ghost" type="button" data-cancel>Отмена</button>
+            <button class="btn btn-primary" type="submit" form="providerForm">${isNew ? 'Добавить' : 'Сохранить'}</button>
+          </footer>
+        </div>`;
+
+      const form = modal.querySelector('form');
+      const idInput = modal.querySelector('input[name="id"]');
+      const titleInput = modal.querySelector('input[name="title"]');
+      const urlInput = modal.querySelector('input[name="url"]');
+      const enabledInput = modal.querySelector('input[name="enabled"]');
+      const logoInput = modal.querySelector('input[name="logo"]');
+      const logoPreview = modal.querySelector('.logo-preview');
+      const removeLogoBtn = modal.querySelector('button[name="removeLogo"]');
+      const errorBox = modal.querySelector('.error-box');
+
+      idInput.value = p?.id || '';
+      titleInput.value = p?.title || '';
+      urlInput.value = p?.url || '';
+      enabledInput.checked = p ? p.enabled : true;
+
+      let logoData = p?.logo || '';
+
+      function showError(msg) { errorBox.textContent = msg; errorBox.style.display = 'block'; }
+      function hideError() { errorBox.textContent = ''; errorBox.style.display = 'none'; }
+
+      function updateLogoPreview() {
+        logoPreview.replaceChildren();
+        if (logoData) {
+          const img = document.createElement('img');
+          img.src = logoData;
+          img.alt = '';
+          img.style.maxWidth = '96px';
+          img.style.maxHeight = '96px';
+          img.style.borderRadius = '4px';
+          img.style.border = '1px solid var(--line)';
+          logoPreview.append(img);
+          removeLogoBtn.hidden = false;
+        } else {
+          const initial = (titleInput.value || p?.title || '?').trim().charAt(0).toUpperCase() || '?';
+          logoPreview.innerHTML = `<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="40" height="40" rx="6" fill="currentColor" opacity="0.15"/><text x="50%" y="55%" dominant-baseline="central" text-anchor="middle" font-size="18" font-weight="600" fill="currentColor">${initial}</text></svg>`;
+          removeLogoBtn.hidden = true;
+        }
+      }
+
+      logoInput.addEventListener('change', () => {
+        const file = logoInput.files?.[0];
+        if (!file) return;
+        if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+          ctx.toast('Поддерживаются PNG, JPEG, WebP');
+          logoInput.value = '';
+          return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+          ctx.toast('Файл больше 2 МБ');
+          logoInput.value = '';
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const img = new Image();
+            await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = reader.result; });
+            const canvas = document.createElement('canvas');
+            const max = 96;
+            let w = img.width;
+            let h = img.height;
+            if (w > max || h > max) {
+              const scale = Math.min(max / w, max / h);
+              w = Math.round(w * scale);
+              h = Math.round(h * scale);
+            }
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/png');
+            if (dataUrl.length > 32 * 1024) { ctx.toast('Результат больше 32 КБ'); return; }
+            logoData = dataUrl;
+            updateLogoPreview();
+          } catch { ctx.toast('Не удалось обработать изображение'); }
+        };
+        reader.readAsDataURL(file);
+      });
+
+      removeLogoBtn.addEventListener('click', () => {
+        logoData = '';
+        logoInput.value = '';
+        updateLogoPreview();
+      });
+
+      function validateUrl(url) {
+        try {
+          const u = new URL(url);
+          if (u.protocol !== 'https:') return 'Только HTTPS';
+          if (u.username || u.password) return 'Нельзя указывать логин/пароль';
+          if (url.includes('\\')) return 'Недопустимый символ \\';
+          const marker = '{query}';
+          if (u.hostname.includes(marker) || u.port.includes(marker)) return '{query} нельзя в хосте или порте';
+          if (!buildProviderUrl(url, 'test')) return 'Некорректный шаблон или небезопасный адрес';
+          return '';
+        } catch { return 'Некорректный URL'; }
+      }
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        hideError();
+
+        const id = isNew ? idInput.value.trim().toLowerCase() : p.id;
+        const title = titleInput.value.trim();
+        const url = urlInput.value.trim();
+        const enabled = enabledInput.checked;
+
+        if (isNew) {
+          if (!id) return showError('Укажите ID');
+          if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) return showError('ID: только латиница, цифры, дефис, до 64 символов');
+          if (providers.some((item) => item.id === id)) return showError('Такой ID уже существует');
+        }
+        if (!title) return showError('Укажите название');
+        if (!url) return showError('Укажите адрес');
+        const urlError = validateUrl(url);
+        if (urlError) return showError(urlError);
+
+        if (isNew) providers.push({ id, title, url, enabled, logo: logoData });
+        else Object.assign(p, { title, url, enabled, logo: logoData });
+
+        await save({ ai: { providers: structuredClone(providers) } });
+        closeModal();
+        renderList();
+      });
+
+      modal.querySelector('[data-close]').addEventListener('click', closeModal);
+      modal.querySelector('[data-cancel]').addEventListener('click', closeModal);
+      modal.addEventListener('click', (event) => { if (event.target === modal) closeModal(); });
+
+      document.body.append(modal);
+      requestAnimationFrame(() => modal.classList.add('is-open'));
+      updateLogoPreview();
+      titleInput.focus();
+
+      function closeModal() {
+        modal.classList.remove('is-open');
+        setTimeout(() => modal.remove(), 200);
+      }
+    }
   }
 
   function renderSync() {
@@ -609,22 +894,9 @@ export function initSettings(ctx) {
           status.className = 'status-line';
           return;
         }
-        try {
-          syncOriginPattern(url);
-        } catch (error) {
-          status.textContent = error.message;
-          status.className = 'status-line is-error';
-          return;
-        }
+        try { syncOriginPattern(url); } catch (error) { status.textContent = error.message; status.className = 'status-line is-error'; return; }
         if (enabled.checked) {
-          try {
-            const granted = await requestSyncPermission(url);
-            if (!granted) throw new Error('Разрешение на доступ к этому хосту не выдано');
-          } catch (error) {
-            status.textContent = error.message;
-            status.className = 'status-line is-error';
-            return;
-          }
+          try { const granted = await requestSyncPermission(url); if (!granted) throw new Error('Разрешение на доступ к этому хосту не выдано'); } catch (error) { status.textContent = error.message; status.className = 'status-line is-error'; return; }
         }
         if (await save({ sync: { url } })) {
           status.textContent = 'URL сохранён';
@@ -635,9 +907,7 @@ export function initSettings(ctx) {
       { maxLength: 2000, inputmode: 'url', ariaLabel: 'URL синхронизации' },
     );
 
-    const tokenInput = makeSecretField(settings.sync.token, 'Токен или Basic …', (value) =>
-      save({ sync: { token: value } }),
-    );
+    const tokenInput = makeSecretField(settings.sync.token, 'Токен или Basic …', (value) => save({ sync: { token: value } }));
 
     const enabled = document.createElement('input');
     enabled.type = 'checkbox';
@@ -663,39 +933,11 @@ export function initSettings(ctx) {
     }
 
     enabled.addEventListener('change', async () => {
-      if (!enabled.checked) {
-        await save({ sync: { enabled: false } });
-        status.textContent = 'Синхронизация выключена';
-        status.className = 'status-line';
-        return;
-      }
-
+      if (!enabled.checked) { await save({ sync: { enabled: false } }); status.textContent = 'Синхронизация выключена'; status.className = 'status-line'; return; }
       const url = urlInput.value.trim();
-      if (!url) {
-        enabled.checked = false;
-        status.textContent = 'Сначала укажите HTTPS-URL';
-        status.className = 'status-line is-error';
-        return;
-      }
-      try {
-        syncOriginPattern(url);
-      } catch (error) {
-        enabled.checked = false;
-        status.textContent = error.message;
-        status.className = 'status-line is-error';
-        return;
-      }
-
-      try {
-        const granted = await requestSyncPermission(url);
-        if (!granted) throw new Error('Разрешение на доступ к этому хосту не выдано');
-      } catch (error) {
-        enabled.checked = false;
-        status.textContent = error.message;
-        status.className = 'status-line is-error';
-        return;
-      }
-
+      if (!url) { enabled.checked = false; status.textContent = 'Сначала укажите HTTPS-URL'; status.className = 'status-line is-error'; return; }
+      try { syncOriginPattern(url); } catch (error) { enabled.checked = false; status.textContent = error.message; status.className = 'status-line is-error'; return; }
+      try { const granted = await requestSyncPermission(url); if (!granted) throw new Error('Разрешение на доступ к этому хосту не выдано'); } catch (error) { enabled.checked = false; status.textContent = error.message; status.className = 'status-line is-error'; return; }
       if (await save({ sync: { enabled: true, url } })) runSync();
     });
 
@@ -708,18 +950,11 @@ export function initSettings(ctx) {
     syncBtn.addEventListener('click', runSync);
     buttons.append(syncBtn);
 
-    wrap.append(
-      enabledLabel,
-      makeField('URL (HTTPS)', urlInput),
-      makeField('Токен для заголовка Authorization', tokenInput),
-      buttons,
-      status,
-    );
+    wrap.append(enabledLabel, makeField('URL (HTTPS)', urlInput), makeField('Токен для заголовка Authorization', tokenInput), buttons, status);
 
     const hint = document.createElement('p');
     hint.className = 'settings-hint muted';
-    hint.textContent =
-      'Синхронизируется один JSON-документ через GET и PUT. Конфликты решаются по updatedAt: побеждает более новая версия целиком. Ключи API и сам токен не синхронизируются. Разрешение на хост запрашивается отдельно и только для https://.';
+    hint.textContent = 'Синхронизируется один JSON-документ через GET и PUT. Конфликты решаются по updatedAt: побеждает более новая версия целиком. Ключи API и сам токен не синхронизируются.';
     wrap.append(hint);
 
     return wrap;
@@ -738,13 +973,8 @@ export function initSettings(ctx) {
     exportBtn.type = 'button';
     exportBtn.textContent = 'Экспорт JSON';
     exportBtn.addEventListener('click', async () => {
-      try {
-        await downloadBackup();
-        ctx.toast('Резервная копия скачана');
-        rerender();
-      } catch (error) {
-        ctx.toast(`Не удалось экспортировать: ${error.message}`);
-      }
+      try { await downloadBackup(); ctx.toast('Резервная копия скачана'); rerender(); }
+      catch (error) { ctx.toast(`Не удалось экспортировать: ${error.message}`); }
     });
 
     const importLabel = document.createElement('label');
@@ -758,10 +988,11 @@ export function initSettings(ctx) {
     importInput.addEventListener('change', async () => {
       const file = importInput.files?.[0];
       if (!file) return;
-      if (!confirm('Импорт заменит заметки, задачи, ссылки, проекты и настройки текущими данными из файла. Продолжить?')) {
-        importInput.value = '';
-        return;
-      }
+      const ok = await ctx.confirm('Импорт заменит заметки, задачи, ссылки и настройки данными из файла. Продолжить?', {
+        title: 'Импорт резервной копии',
+        okText: 'Импортировать',
+      });
+      if (!ok) { importInput.value = ''; return; }
       try {
         await importBackup(file);
         ctx.toast('Данные импортированы, перезагружаю страницу…');
@@ -782,8 +1013,7 @@ export function initSettings(ctx) {
 
     const note = document.createElement('p');
     note.className = 'settings-hint muted';
-    note.textContent =
-      'В JSON входят заметки, задачи, ссылки, проекты, история ИИ и настройки. Ключи API и токен синхронизации намеренно не экспортируются.';
+    note.textContent = 'В JSON входят заметки, задачи, ссылки, история ИИ и настройки. Ключи API и токен синхронизации намеренно не экспортируются.';
     wrap.append(note);
 
     return wrap;
@@ -794,25 +1024,17 @@ export function initSettings(ctx) {
     wrap.className = 'settings-grid';
     const text = document.createElement('p');
     text.className = 'settings-hint muted';
-    text.textContent =
-      'Glass Start 1.0.0. Расширение не меняет вкладки и адресную строку: для цветов браузера установите отдельную тему из папки theme. Все данные хранятся локально, сетевые запросы — только к Open-Meteo и выбранному вами API.';
+    text.textContent = 'Glass Start 1.3.0. Все данные хранятся локально, сетевые запросы — только к Open-Meteo, выбранному вами ИИ и странице погоды по клику.';
     wrap.append(text);
     return wrap;
   }
 
   function render() {
-    if (thumbUrl) {
-      URL.revokeObjectURL(thumbUrl);
-      thumbUrl = null;
-    }
+    if (thumbUrl) { URL.revokeObjectURL(thumbUrl); thumbUrl = null; }
     body.replaceChildren(
-      makeSection(
-        'Виджеты',
-        'Включайте нужные и меняйте порядок перетаскиванием или стрелками. Изменения сразу применяются на странице.',
-        renderWidgets(),
-      ),
-      makeSection('Внешний вид', 'Радиус, стекло, акценты и фон. Всё применяется без перезагрузки.', renderAppearance()),
-      makeSection('ИИ', 'Режим «Ссылка» работает без ключей. API включается вручную.', renderAi()),
+      makeSection('Панели', 'Включайте нужные панели, выбирайте колонку и меняйте порядок. Изменения сразу применяются на странице.', renderWidgets()),
+      makeSection('Внешний вид', 'Матовые полупрозрачные панели: плотность, размытие, скругление, акценты и фон.', renderAppearance()),
+      makeSection('ИИ', 'Веб-режим работает без ключей. API включается вручную для OpenAI/Perplexity.', renderAi()),
       makeSection('Синхронизация', 'Необязательно. Только HTTPS, по умолчанию выключено.', renderSync()),
       makeSection('Данные', 'Экспорт, импорт и напоминание о бэкапе.', renderData()),
       makeSection('О расширении', '', renderAbout()),
@@ -829,12 +1051,7 @@ export function initSettings(ctx) {
     drawer.setAttribute('aria-hidden', 'false');
     requestAnimationFrame(() => {
       scrim.classList.add('is-visible');
-      // visibility у шторки меняется с задержкой — фокус ставим после начала анимации
-      setTimeout(() => {
-        if (!isOpen()) return;
-        closeBtn.focus();
-        if (document.activeElement !== closeBtn) drawer.focus();
-      }, 40);
+      setTimeout(() => { if (!isOpen()) return; closeBtn.focus(); if (document.activeElement !== closeBtn) drawer.focus(); }, 40);
     });
   }
 
@@ -843,45 +1060,28 @@ export function initSettings(ctx) {
     document.body.classList.remove('settings-open');
     drawer.setAttribute('aria-hidden', 'true');
     scrim.classList.remove('is-visible');
-    closeTimer = setTimeout(() => {
-      scrim.hidden = true;
-    }, 230);
-    if (lastFocus instanceof HTMLElement && lastFocus.isConnected) {
-      lastFocus.focus();
-    } else {
-      document.getElementById('openSettings')?.focus();
-    }
+    closeTimer = setTimeout(() => { scrim.hidden = true; }, 230);
+    if (lastFocus instanceof HTMLElement && lastFocus.isConnected) lastFocus.focus();
+    else document.getElementById('openSettings')?.focus();
   }
 
-  function isOpen() {
-    return document.body.classList.contains('settings-open');
-  }
+  function isOpen() { return document.body.classList.contains('settings-open'); }
 
   closeBtn.addEventListener('click', close);
   scrim.addEventListener('click', close);
 
   document.addEventListener('keydown', (event) => {
     if (!isOpen()) return;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      close();
-    }
+    if (event.key === 'Escape') { event.preventDefault(); close(); }
     if (event.key !== 'Tab') return;
-
-    const focusables = [...drawer.querySelectorAll('button, input, select, textarea, a[href]')].filter(
-      (el) => !el.disabled && !el.hidden && el.offsetParent !== null,
-    );
+    const focusables = [...drawer.querySelectorAll('button, input, select, textarea, a[href]')]
+      .filter((el) => !el.disabled && !el.hidden && el.offsetParent !== null);
     if (!focusables.length) return;
     const first = focusables[0];
     const last = focusables[focusables.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   });
 
-  return { open, close, isOpen, refresh: () => { if (isOpen()) rerender(); } };
+  return { open, close };
 }
