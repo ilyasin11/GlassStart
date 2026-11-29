@@ -12,6 +12,7 @@ import { mount as mountAi } from './widgets/ai.js';
 import { mount as mountNotes } from './widgets/notes.js';
 import { mount as mountTasks } from './widgets/tasks.js';
 import { mount as mountLinks } from './widgets/links.js';
+import { mount as mountNews } from './widgets/news.js';
 import { initSettings } from './widgets/settings.js';
 
 // Виджеты без projects (данные остаются в storage, но UI не рендерится)
@@ -23,6 +24,7 @@ const WIDGETS = {
   notes: { title: 'Заметки', mount: mountNotes, column: 'center' },
   tasks: { title: 'Задачи', mount: mountTasks, column: 'center' },
   links: { title: 'Быстрые ссылки', mount: mountLinks, column: 'right' },
+  news: { title: 'Новости', mount: mountNews, column: 'right' },
 };
 
 const colLeft = document.getElementById('colLeft');
@@ -138,13 +140,22 @@ function confirmDialog(message, options = {}) {
   });
 }
  
-// Non-blocking message to background script (fire-and-forget)
-function sendToBackground(message) {
-  try {
-    chrome.runtime.sendMessage(message);
-  } catch (e) {
-    // Ignore - background might not be ready
-  }
+// Send message to background script with optional response handling
+function sendToBackground(message, expectResponse = false) {
+  return new Promise((resolve) => {
+    try {
+      chrome.runtime.sendMessage(message, (response) => {
+        if (chrome.runtime.lastError) {
+          console.warn('[Glass Start] sendMessage:', chrome.runtime.lastError.message);
+          resolve(false);
+          return;
+        }
+        resolve(expectResponse ? (response ?? false) : true);
+      });
+    } catch (e) {
+      resolve(false);
+    }
+  });
 }
  
 function applyAppearance() {
@@ -159,6 +170,9 @@ function applyAppearance() {
   root.style.setProperty('--panel-blur', `${settings.panelBlur}px`);
   root.style.setProperty('--glass-alpha', String(settings.panelOpacity / 100));
   root.style.setProperty('--bg-solid', settings.background.color);
+  root.style.setProperty('--bg-brightness', String((settings.bgBrightness ?? 100) / 100));
+  root.style.setProperty('--panel-brightness', String((settings.panelBrightness ?? 100) / 100));
+  root.style.setProperty('--font-scale', String((settings.fontScale ?? 100) / 100));
   document.body.dataset.bg = settings.background.type;
 }
 
@@ -305,24 +319,12 @@ async function boot() {
     console.error('[Glass Start] store.load() failed:', e);
   }
  
-  // If disabled, navigate to native newtab ONLY if we're on the extension page
-  const isExtensionPage = location.protocol === 'chrome-extension:';
-  if (store.state.settings?.disabled && isExtensionPage) {
-    console.log('[Glass Start] disabled=true, navigating to chrome://newtab/');
-    sendToBackground('goto-default-newtab');
-    setTimeout(() => {
-      try { window.location.replace('chrome://newtab/'); } catch {}
-    }, 300);
-    isBooting = false;
-    return;
-  }
- 
-  // If somehow disabled but not on extension page, force enable
-  if (store.state.settings?.disabled && !isExtensionPage) {
-    console.log('[Glass Start] disabled=true but not on extension page, forcing enable');
+  // Миграция: постоянный флаг disabled больше не используется.
+  if (store.state.settings?.disabled) {
     try { await store.updateSettings({ disabled: false }, { source: 'toggle' }); } catch {}
   }
- 
+
+
   try { applyAppearance(); console.log('[Glass Start] appearance applied'); } catch (e) { console.error('[Glass Start] applyAppearance failed:', e); }
   try { await applyBackground(); console.log('[Glass Start] background applied'); } catch (e) { console.error('[Glass Start] applyBackground failed:', e); }
   try { renderGrid(); console.log('[Glass Start] grid rendered'); } catch (e) { console.error('[Glass Start] renderGrid failed:', e); }
@@ -346,40 +348,23 @@ async function boot() {
     }
   } catch (e) { console.error('[Glass Start] settings button bind failed:', e); }
  
-  // Default tab toggle button
   try {
-    const defaultTabBtn = document.getElementById('openDefaultTab');
-    function updateDefaultTabBtn() {
-      const disabled = store.state.settings?.disabled;
-      if (!defaultTabBtn) return;
-      defaultTabBtn.setAttribute('aria-label', disabled ? 'Включить Glass Start' : 'Стандартная новая вкладка Brave');
-      defaultTabBtn.title = disabled ? 'Включить Glass Start' : 'Стандартная новая вкладка Brave';
-      defaultTabBtn.innerHTML = disabled
-        ? `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>`
-        : `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>`;
-    }
-    if (defaultTabBtn) {
-      updateDefaultTabBtn();
-      defaultTabBtn.addEventListener('click', async () => {
-        try {
-          const next = !store.state.settings?.disabled;
-          await store.updateSettings({ disabled: next }, { source: 'toggle' });
-          updateDefaultTabBtn();
-          if (next) {
-            sendToBackground('goto-default-newtab');
-            setTimeout(() => { try { window.location.replace('chrome://newtab/'); } catch {} }, 300);
-          } else {
-            sendToBackground('reload-this-tab');
-            setTimeout(() => { try { window.location.reload(); } catch {} }, 300);
-          }
-        } catch (e) { console.error('[Glass Start] toggle click failed:', e); }
+    const btn = document.getElementById('openDefaultTab');
+    if (btn) {
+      const label = 'Выключить Glass Start (вернуть стандартную вкладку Brave)';
+      btn.setAttribute('aria-label', label);
+      btn.title = label;
+      btn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>`;
+      btn.addEventListener('click', async () => {
+        const res = await sendToBackground({ type: 'disable-and-go-native' }, true);
+        if (!res || !res.ok) toast('Не удалось выключить Glass Start');
       });
-      console.log('[Glass Start] default tab button bound');
     } else {
       console.warn('[Glass Start] openDefaultTab button not found');
     }
   } catch (e) { console.error('[Glass Start] default tab button setup failed:', e); }
- 
+
+
   // Backup buttons
   try {
     const backupNow = document.getElementById('backupNow');
@@ -440,5 +425,6 @@ function checkBackupBanner() {
 
 boot().catch((error) => {
   console.error('Glass Start: ошибка запуска', error);
+  isBooting = false;
   toast(`Не удалось запустить страницу: ${error.message}`);
 });

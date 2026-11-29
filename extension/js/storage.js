@@ -14,6 +14,7 @@ export const WIDGET_IDS = [
   'notes',
   'tasks',
   'links',
+  'news',
 ];
 
 const KEY = 'glassstart';
@@ -43,6 +44,7 @@ export const DEFAULT_SETTINGS = {
     notes: true,
     tasks: true,
     links: true,
+    news: true,
   },
   order: [...WIDGET_IDS],
   columns: {
@@ -53,6 +55,7 @@ export const DEFAULT_SETTINGS = {
     notes: 'center',
     tasks: 'center',
     links: 'right',
+    news: 'right',
   },
   city: 'Ярославль',
   clock24: true,
@@ -61,6 +64,9 @@ export const DEFAULT_SETTINGS = {
   radius: 8,
   panelOpacity: 62,
   panelBlur: 18,
+  bgBrightness: 100,
+  panelBrightness: 100,
+  fontScale: 100,
   accent: '#8fb4ff',
   accent2: '#ffa94d',
   background: { type: 'gradient', color: '#0b0e15', imageName: '' },
@@ -74,6 +80,24 @@ export const DEFAULT_SETTINGS = {
     perplexityModel: 'sonar',
     // AI providers (web mode + optional API mode for OpenAI/Perplexity)
     providers: [...DEFAULT_AI_PROVIDERS],
+  },
+  news: {
+    sources: [
+      { id: 'rozetked', title: 'Rozetked', type: 'rss', url: 'https://rozetked.me/rss.xml', enabled: true },
+      { id: 'habr-news', title: 'Хабр: новости', type: 'rss', url: 'https://habr.com/ru/rss/news/?fl=ru', enabled: true },
+      { id: 'habr-ai', title: 'Хабр: ИИ', type: 'rss', url: 'https://habr.com/ru/rss/hubs/artificial_intelligence/articles/?fl=ru', enabled: false },
+      { id: '4pda', title: '4PDA', type: 'rss', url: 'https://4pda.to/feed/', enabled: false },
+      { id: 'gnews', title: 'GNews (мир, по тегам)', type: 'gnews', url: 'https://gnews.io/', enabled: false },
+    ],
+    tags: ['аддитивное производство', '3D-печать', 'искусственный интеллект', 'литейное производство'],
+    filterByTags: false,
+    apiKey: '',
+    lang: 'ru',
+    max: 15,
+    refreshMinutes: 30,
+    showImages: true,
+    fetchFullText: true,
+    height: 34,
   },
   sync: { enabled: false, url: '', token: '' },
   lastBackupAt: null,
@@ -264,6 +288,9 @@ function normalizeSettings(raw) {
   settings.radius = Math.round(clampNumber(settings.radius, 4, 16, 8));
   settings.panelOpacity = Math.round(clampNumber(settings.panelOpacity, 20, 90, 62));
   settings.panelBlur = Math.round(clampNumber(settings.panelBlur, 0, 40, 18));
+  settings.bgBrightness = Math.round(clampNumber(settings.bgBrightness, 20, 150, 100));
+  settings.panelBrightness = Math.round(clampNumber(settings.panelBrightness, 50, 150, 100));
+  settings.fontScale = Math.round(clampNumber(settings.fontScale, 80, 150, 100));
   settings.clock24 = Boolean(settings.clock24);
   settings.showSeconds = Boolean(settings.showSeconds);
   settings.accent = /^#[0-9a-f]{6}$/i.test(settings.accent) ? settings.accent : DEFAULT_SETTINGS.accent;
@@ -316,6 +343,32 @@ function normalizeSettings(raw) {
 
   // Providers normalization
   settings.ai.providers = normalizeAiProviders(settings.ai.providers);
+
+  settings.news = deepMerge(DEFAULT_SETTINGS.news, settings.news || {});
+  const seenIds = new Set();
+  settings.news.sources = (Array.isArray(settings.news.sources) ? settings.news.sources : [])
+    .filter(isPlainObject)
+    .map((s) => ({
+      id: String(s.id || uid()).slice(0, 40),
+      title: String(s.title || '').trim().slice(0, 40) || 'Источник',
+      type: s.type === 'gnews' ? 'gnews' : 'rss',
+      url: safeHttpUrl(s.url),
+      enabled: Boolean(s.enabled),
+    }))
+    .filter((s) => s.url.startsWith('https://') && !seenIds.has(s.id) && seenIds.add(s.id))
+    .slice(0, 12);
+  settings.news.tags = (Array.isArray(settings.news.tags) ? settings.news.tags : [])
+    .map((t) => String(t).trim().replace(/"/g, '').slice(0, 40))
+    .filter((t, i, a) => t && a.indexOf(t) === i)
+    .slice(0, 8);
+  settings.news.filterByTags = Boolean(settings.news.filterByTags);
+  settings.news.apiKey = String(settings.news.apiKey || '').trim();
+  settings.news.lang = /^[a-z]{2}$/.test(settings.news.lang) ? settings.news.lang : 'ru';
+  settings.news.max = Math.round(clampNumber(settings.news.max, 5, 50, 15));
+  settings.news.refreshMinutes = Math.round(clampNumber(settings.news.refreshMinutes, 15, 720, 30));
+  settings.news.showImages = settings.news.showImages !== false;
+  settings.news.fetchFullText = settings.news.fetchFullText !== false;
+  settings.news.height = Math.round(clampNumber(settings.news.height, 12, 120, 34) * 10) / 10;
 
   settings.sync = deepMerge(DEFAULT_SETTINGS.sync, settings.sync || {});
   settings.sync.enabled = Boolean(settings.sync.enabled);
@@ -594,6 +647,7 @@ export function toTransfer(state = store.state) {
   const copy = structuredClone(state);
   copy.settings.ai.openaiKey = '';
   copy.settings.ai.perplexityKey = '';
+  copy.settings.news.apiKey = '';
   copy.settings.sync.token = '';
   copy.exportedAt = new Date().toISOString();
   copy.app = 'glass-start';
@@ -631,6 +685,7 @@ export async function importBackup(file) {
   // Секреты остаются локальными и не берутся из файла.
   next.settings.ai.openaiKey = store.state.settings.ai.openaiKey;
   next.settings.ai.perplexityKey = store.state.settings.ai.perplexityKey;
+  next.settings.news.apiKey = store.state.settings.news.apiKey;
   next.settings.sync.token = store.state.settings.sync.token;
   next.updatedAt = new Date().toISOString();
 
@@ -731,6 +786,7 @@ export async function syncNow({ silent = false } = {}) {
       // Секреты не синхронизируются — сохраняем локальные.
       next.settings.ai.openaiKey = store.state.settings.ai.openaiKey;
       next.settings.ai.perplexityKey = store.state.settings.ai.perplexityKey;
+      next.settings.news.apiKey = store.state.settings.news.apiKey;
       next.settings.sync = { ...store.state.settings.sync };
       store.state = next;
       await store.persist();

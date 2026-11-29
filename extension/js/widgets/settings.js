@@ -19,6 +19,7 @@ const WIDGET_NAMES = {
   notes: 'Заметки',
   tasks: 'Задачи',
   ai: 'ИИ-поиск',
+  news: 'Новости',
 };
 
 const COLUMN_NAMES = { left: 'Слева', center: 'Центр', right: 'Справа' };
@@ -316,6 +317,130 @@ export function initSettings(ctx) {
     wrap.append(makeRange('Размытие панелей', settings.panelBlur, 0, 40, 1, ' px', (value) => {
       document.documentElement.style.setProperty('--panel-blur', `${value}px`);
     }, (value) => save({ panelBlur: value })));
+
+    // Яркость фона
+    const bgBrightnessRange = document.createElement('input');
+    bgBrightnessRange.type = 'range';
+    bgBrightnessRange.min = '20';
+    bgBrightnessRange.max = '150';
+    bgBrightnessRange.step = '1';
+    bgBrightnessRange.value = String(settings.bgBrightness ?? 100);
+    bgBrightnessRange.dataset.bgBrightness = '';
+    bgBrightnessRange.setAttribute('aria-label', 'Яркость фона');
+    const bgBrightnessOut = document.createElement('output');
+    bgBrightnessOut.dataset.bgBrightnessOut = '';
+    bgBrightnessOut.textContent = `${settings.bgBrightness ?? 100}%`;
+
+    const bgBrightnessField = document.createElement('div');
+    bgBrightnessField.className = 'field';
+    const bgBrightnessLabel = document.createElement('span');
+    bgBrightnessLabel.className = 'field-label';
+    bgBrightnessLabel.textContent = 'Яркость фона';
+    bgBrightnessLabel.append(bgBrightnessOut);
+    bgBrightnessField.append(bgBrightnessLabel, bgBrightnessRange);
+
+    // Яркость панелей
+    const panelBrightnessRange = document.createElement('input');
+    panelBrightnessRange.type = 'range';
+    panelBrightnessRange.min = '50';
+    panelBrightnessRange.max = '150';
+    panelBrightnessRange.step = '1';
+    panelBrightnessRange.value = String(settings.panelBrightness ?? 100);
+    panelBrightnessRange.dataset.panelBrightness = '';
+    panelBrightnessRange.setAttribute('aria-label', 'Яркость панелей');
+    const panelBrightnessOut = document.createElement('output');
+    panelBrightnessOut.dataset.panelBrightnessOut = '';
+    panelBrightnessOut.textContent = `${settings.panelBrightness ?? 100}%`;
+
+    const panelBrightnessField = document.createElement('div');
+    panelBrightnessField.className = 'field';
+    const panelBrightnessLabel = document.createElement('span');
+    panelBrightnessLabel.className = 'field-label';
+    panelBrightnessLabel.textContent = 'Яркость панелей';
+    panelBrightnessLabel.append(panelBrightnessOut);
+    panelBrightnessField.append(panelBrightnessLabel, panelBrightnessRange);
+
+    function previewBrightness(name, value, out) {
+      out.textContent = `${value}%`;
+      document.documentElement.style.setProperty(name, String(value / 100));
+    }
+
+    bgBrightnessRange.addEventListener('input', () => previewBrightness('--bg-brightness', Number(bgBrightnessRange.value), bgBrightnessOut));
+    bgBrightnessRange.addEventListener('change', () => save({ bgBrightness: Number(bgBrightnessRange.value) }));
+    panelBrightnessRange.addEventListener('input', () => previewBrightness('--panel-brightness', Number(panelBrightnessRange.value), panelBrightnessOut));
+    panelBrightnessRange.addEventListener('change', () => save({ panelBrightness: Number(panelBrightnessRange.value) }));
+
+    const resetBrightness = document.createElement('button');
+    resetBrightness.className = 'btn btn-ghost';
+    resetBrightness.type = 'button';
+    resetBrightness.textContent = 'Сбросить яркость';
+    resetBrightness.addEventListener('click', async () => {
+      if (await save({ bgBrightness: 100, panelBrightness: 100 })) {
+        rerender();
+      }
+    });
+
+    const brightnessWrap = document.createElement('div');
+    brightnessWrap.className = 'settings-grid';
+    brightnessWrap.append(bgBrightnessField, panelBrightnessField, resetBrightness);
+    wrap.append(brightnessWrap);
+
+    // Размер шрифта
+    const fontScaleRange = document.createElement('input');
+    fontScaleRange.type = 'range';
+    fontScaleRange.min = '80';
+    fontScaleRange.max = '150';
+    fontScaleRange.step = '5';
+    fontScaleRange.value = String(settings.fontScale ?? 100);
+    fontScaleRange.dataset.fontScale = '';
+    fontScaleRange.setAttribute('aria-label', 'Размер шрифта');
+    const fontScaleOut = document.createElement('output');
+    fontScaleOut.dataset.fontOut = '';
+    fontScaleOut.textContent = `${settings.fontScale ?? 100}%`;
+
+    const fontScaleField = document.createElement('div');
+    fontScaleField.className = 'field';
+    const fontScaleLabel = document.createElement('span');
+    fontScaleLabel.className = 'field-label';
+    fontScaleLabel.textContent = 'Размер шрифта';
+    fontScaleLabel.append(fontScaleOut);
+    fontScaleField.append(fontScaleLabel, fontScaleRange);
+
+    // Предустановки размера шрифта
+    const fontPresets = document.createElement('div');
+    fontPresets.className = 'filters';
+    fontPresets.setAttribute('role', 'group');
+    fontPresets.setAttribute('aria-label', 'Быстрый выбор размера');
+    const presets = [
+      { value: 90, label: 'Мелкий' },
+      { value: 100, label: 'Обычный' },
+      { value: 120, label: 'Крупный' },
+      { value: 140, label: 'Очень крупный' },
+    ];
+    for (const preset of presets) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip' + (settings.fontScale === preset.value ? ' is-active' : '');
+      btn.dataset.fontPreset = String(preset.value);
+      btn.textContent = preset.label;
+      btn.setAttribute('aria-pressed', String(settings.fontScale === preset.value));
+      btn.addEventListener('click', async () => {
+        const v = preset.value;
+        document.documentElement.style.setProperty('--font-scale', String(v / 100));
+        fontScaleRange.value = String(v);
+        fontScaleOut.textContent = `${v}%`;
+        await save({ fontScale: v });
+        fontPresets.querySelectorAll('[data-font-preset]').forEach((b) =>
+          b.classList.toggle('is-active', Number(b.dataset.fontPreset) === v)
+        );
+      });
+      fontPresets.append(btn);
+    }
+
+    const fontScaleWrap = document.createElement('div');
+    fontScaleWrap.className = 'settings-grid';
+    fontScaleWrap.append(fontScaleField, fontPresets);
+    wrap.append(fontScaleWrap);
 
     const colors = document.createElement('div');
     colors.className = 'color-row';
@@ -868,6 +993,438 @@ export function initSettings(ctx) {
     }
   }
 
+  function renderNews() {
+    const settings = store.state.settings;
+    const wrap = document.createElement('div');
+    wrap.className = 'settings-grid';
+    const builtinIds = new Set(['rozetked', 'habr-news', 'habr-ai', '4pda', 'gnews']);
+    const newsSettings = () => store.state.settings.news;
+    let syncGnewsVisibility = () => {};
+
+    // Список источников
+    const sourcesSection = document.createElement('section');
+    sourcesSection.className = 'settings-section';
+    const sourcesTitle = document.createElement('h3');
+    sourcesTitle.className = 'settings-title';
+    sourcesTitle.textContent = 'Источники новостей';
+    sourcesSection.append(sourcesTitle);
+
+    const hint = document.createElement('p');
+    hint.className = 'settings-hint muted';
+    hint.textContent = 'Встроенные источники нельзя удалить, можно только выключить. Добавленные вручную — можно удалить.';
+    sourcesSection.append(hint);
+
+    const sourcesList = document.createElement('div');
+    sourcesList.className = 'sources-list';
+    sourcesList.id = 'sourcesList';
+
+    const renderSources = () => {
+      sourcesList.replaceChildren();
+      syncGnewsVisibility();
+      newsSettings().sources.forEach((src, idx) => {
+        const row = document.createElement('div');
+        row.className = 'source-row';
+        row.dataset.id = src.id;
+
+        const check = document.createElement('label');
+        check.className = 'check-row';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.checked = src.enabled;
+        input.dataset.action = 'toggle';
+        input.dataset.idx = String(idx);
+        input.setAttribute('aria-label', src.title);
+        const checkText = document.createElement('span');
+        checkText.textContent = src.title;
+        check.append(input, checkText);
+
+        const type = document.createElement('span');
+        type.className = 'source-type muted';
+        type.textContent = src.type === 'gnews' ? 'GNews' : 'RSS';
+        const url = document.createElement('span');
+        url.className = 'source-url muted';
+        url.textContent = src.url;
+
+        const edit = document.createElement('button');
+        edit.className = 'mini-btn';
+        edit.type = 'button';
+        edit.dataset.action = 'edit';
+        edit.dataset.idx = String(idx);
+        edit.title = 'Изменить';
+        edit.setAttribute('aria-label', `Изменить ${src.title}`);
+        edit.textContent = '✎';
+        row.append(check, type, url, edit);
+
+        if (!builtinIds.has(src.id)) {
+          const remove = document.createElement('button');
+          remove.className = 'mini-btn btn-danger';
+          remove.type = 'button';
+          remove.dataset.action = 'delete';
+          remove.dataset.idx = String(idx);
+          remove.title = 'Удалить';
+          remove.setAttribute('aria-label', `Удалить ${src.title}`);
+          remove.textContent = '🗑';
+          row.append(remove);
+        }
+        sourcesList.append(row);
+      });
+    };
+    renderSources();
+
+    sourcesList.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const idx = Number(btn.dataset.idx);
+      const src = newsSettings().sources[idx];
+      if (!src) return;
+
+      if (action === 'toggle') {
+        const sources = [...newsSettings().sources];
+        sources[idx] = { ...sources[idx], enabled: btn.checked };
+        if (await save({ news: { sources } })) {
+          renderSources();
+        }
+        return;
+      }
+      if (action === 'edit') {
+        openEditSourceModal(idx, src);
+        return;
+      }
+      if (action === 'delete') {
+        const ok = await ctx.confirm(`Удалить источник «${src.title}»?`, {
+          title: 'Удаление источника',
+          okText: 'Удалить',
+          danger: true,
+        });
+        if (!ok) return;
+        const sources = newsSettings().sources.filter((_, i) => i !== idx);
+        if (await save({ news: { sources } })) {
+          renderSources();
+          ctx.toast('Источник удалён');
+        }
+      }
+    });
+
+    sourcesSection.append(sourcesList);
+
+    // Форма добавления новой ленты
+    const addForm = document.createElement('form');
+    addForm.className = 'add-source-form';
+    addForm.innerHTML = `
+      <div class="field">
+        <label class="field-label">Название</label>
+        <input class="input" type="text" name="title" maxlength="40" placeholder="Название источника" required aria-label="Название">
+      </div>
+      <div class="field">
+        <label class="field-label">RSS URL (https://)</label>
+        <input class="input" type="url" name="url" maxlength="500" placeholder="https://example.com/rss.xml" required aria-label="RSS URL">
+      </div>
+      <div class="error-box" style="display:none;"></div>
+      <div class="form-actions" style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
+        <button type="submit" class="btn btn-primary">Добавить</button>
+      </div>
+    `;
+    const addTitle = addForm.querySelector('input[name="title"]');
+    const addUrl = addForm.querySelector('input[name="url"]');
+    const addError = addForm.querySelector('.error-box');
+    const showAddError = (m) => { addError.textContent = m; addError.style.display = 'block'; };
+    const hideAddError = () => { addError.style.display = 'none'; addError.textContent = ''; };
+
+    addForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideAddError();
+      const title = addTitle.value.trim().slice(0, 40);
+      const rawUrl = addUrl.value.trim();
+      if (!title) { showAddError('Введите название'); addTitle.focus(); return; }
+      if (!rawUrl) { showAddError('Введите RSS URL'); addUrl.focus(); return; }
+      try {
+        const u = new URL(rawUrl);
+        if (u.protocol !== 'https:') { showAddError('Нужен адрес https://'); return; }
+        const granted = await chrome.permissions.request({ origins: [`${u.origin}/*`] });
+        if (!granted) { showAddError('Разрешение на сайт не выдано'); return; }
+        const sources = [...newsSettings().sources, { id: crypto.randomUUID(), title: title || u.hostname, type: 'rss', url: u.href, enabled: true }];
+        if (await save({ news: { sources } })) {
+          addForm.reset();
+          renderSources();
+          ctx.toast('Источник добавлен');
+        }
+      } catch (e) { showAddError(e.message); }
+    });
+    sourcesSection.append(addForm);
+
+    // Кнопка сброса источников
+    const resetSourcesBtn = document.createElement('button');
+    resetSourcesBtn.className = 'btn btn-ghost';
+    resetSourcesBtn.type = 'button';
+    resetSourcesBtn.textContent = 'Сбросить источники к умолчанию';
+    resetSourcesBtn.addEventListener('click', async () => {
+      const ok = await ctx.confirm('Вернуть список источников к умолчанию?', {
+        title: 'Сброс источников',
+        okText: 'Сбросить',
+        danger: true,
+      });
+      if (!ok) return;
+      const sources = structuredClone(DEFAULT_SETTINGS.news.sources);
+      if (await save({ news: { sources } })) {
+        renderSources();
+        ctx.toast('Источники сброшены');
+      }
+    });
+    sourcesSection.append(resetSourcesBtn);
+
+    wrap.append(sourcesSection);
+
+    // Теги и фильтр по тегам
+    wrap.append(makeField('Теги (через запятую, макс. 8)', {
+      element: (() => {
+        const tagsTextarea = document.createElement('textarea');
+        tagsTextarea.className = 'input';
+        tagsTextarea.rows = 3;
+        tagsTextarea.placeholder = 'аддитивное производство, 3D-печать, искусственный интеллект';
+        tagsTextarea.value = settings.news.tags.join(', ');
+        tagsTextarea.setAttribute('aria-label', 'Теги через запятую');
+        tagsTextarea.addEventListener('change', () => {
+          const tags = tagsTextarea.value.split(',').map(t => t.trim()).filter(t => t).slice(0, 8);
+          save({ news: { tags } });
+        });
+        return tagsTextarea;
+      })()
+    }));
+
+    const filterCheck = makeCheckRow('Показать только новости по моим тегам', settings.news.filterByTags, (checked) => save({ news: { filterByTags: checked } }));
+    wrap.append(filterCheck);
+
+    // Настройки отображения
+    const showImagesCheck = makeCheckRow('Показать картинки', settings.news.showImages !== false, (checked) => save({ news: { showImages: checked } }));
+    const imagePermissionBtn = document.createElement('button');
+    imagePermissionBtn.className = 'btn btn-ghost';
+    imagePermissionBtn.type = 'button';
+    imagePermissionBtn.textContent = 'Разрешить загрузку картинок со всех сайтов';
+    imagePermissionBtn.addEventListener('click', async () => {
+      try {
+        const granted = await chrome.permissions.request({ origins: ['https://*/*'] });
+        ctx.toast(granted ? 'Разрешение выдано' : 'Разрешение не выдано');
+      } catch (error) {
+        ctx.toast(`Не удалось запросить разрешение: ${error.message}`);
+      }
+    });
+    const imageRow = document.createElement('div');
+    imageRow.className = 'news-image-row';
+    imageRow.append(showImagesCheck, imagePermissionBtn);
+    wrap.append(imageRow);
+
+    const heightInput = document.createElement('input');
+    heightInput.className = 'input';
+    heightInput.type = 'number';
+    heightInput.min = '14';
+    heightInput.max = '80';
+    heightInput.step = '1';
+    heightInput.value = String(Math.round(newsSettings().height));
+    heightInput.setAttribute('aria-label', 'Высота панели новостей в rem');
+    heightInput.addEventListener('change', async () => {
+      const height = Math.min(80, Math.max(14, Number(heightInput.value) || 34));
+      heightInput.value = String(height);
+      await save({ news: { height } });
+    });
+    wrap.append(makeField('Высота панели новостей (rem)', heightInput));
+    const resetHeightBtn = document.createElement('button');
+    resetHeightBtn.className = 'btn btn-ghost';
+    resetHeightBtn.type = 'button';
+    resetHeightBtn.textContent = 'Сбросить размер (34 rem)';
+    resetHeightBtn.addEventListener('click', async () => {
+      heightInput.value = '34';
+      await save({ news: { height: 34 } });
+    });
+    const heightActions = document.createElement('div');
+    heightActions.className = 'news-image-row';
+    heightActions.append(resetHeightBtn);
+    wrap.append(heightActions);
+
+    const clearBtn = document.createElement('button');
+    clearBtn.className = 'btn btn-ghost';
+    clearBtn.type = 'button';
+    clearBtn.textContent = 'Очистить кэш новостей';
+    clearBtn.addEventListener('click', async () => {
+      await chrome.storage.local.remove(['glassstart-news', 'glassstart-news-images']);
+      ctx.toast('Кэш новостей очищен. Обновите вкладку.');
+    });
+    const clearHint = document.createElement('p');
+    clearHint.className = 'settings-hint muted';
+    clearHint.textContent = 'Если новости или картинки показываются неправильно, очистите кэш';
+    const clearActions = document.createElement('div');
+    clearActions.className = 'news-image-row';
+    clearActions.append(clearBtn);
+    wrap.append(clearActions, clearHint);
+
+    const fetchFullTextCheck = makeCheckRow(
+      'Загружать полный текст со страницы, если в ленте только анонс',
+      settings.news.fetchFullText !== false,
+      (checked) => save({ news: { fetchFullText: checked } }),
+    );
+    wrap.append(fetchFullTextCheck);
+
+    // GNews показываем только когда одноимённый источник включён
+    const gnewsSection = document.createElement('section');
+    gnewsSection.className = 'settings-section';
+    const gnewsTitle = document.createElement('h3');
+    gnewsTitle.className = 'settings-title';
+    gnewsTitle.textContent = 'GNews (глобальные новости)';
+    gnewsSection.append(gnewsTitle);
+
+    syncGnewsVisibility = () => {
+      gnewsSection.hidden = !store.state.settings.news.sources.some(
+        (src) => src.id === 'gnews' && src.enabled,
+      );
+    };
+    syncGnewsVisibility();
+
+    gnewsSection.append(makeField('API-ключ GNews', makeSecretField(settings.news.apiKey, 'Введите ключ с gnews.io', (value) => save({ news: { apiKey: value } }))));
+    const keyHint = document.createElement('p');
+    keyHint.className = 'settings-hint muted';
+    keyHint.innerHTML = 'Получить бесплатный ключ: <a href="https://gnews.io" target="_blank" rel="noopener noreferrer">gnews.io</a> (100 запросов в сутки, задержка 12 часов).';
+    gnewsSection.append(keyHint);
+
+    const langSelect = document.createElement('select');
+    langSelect.className = 'select';
+    langSelect.setAttribute('aria-label', 'Язык новостей');
+    for (const [value, text] of [['ru', 'Русский'], ['en', 'English']]) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = text;
+      langSelect.append(option);
+    }
+    langSelect.value = settings.news.lang;
+    langSelect.addEventListener('change', () => save({ news: { lang: langSelect.value } }));
+    gnewsSection.append(makeField('Язык', langSelect));
+
+    // Количество показываемых статей задаётся общим параметром ниже.
+
+    const gnewsHint = document.createElement('p');
+    gnewsHint.className = 'settings-hint muted';
+    gnewsHint.textContent = 'Бесплатный план: 100 запросов в сутки, задержка 12 часов. Ключ не экспортируется в бэкап.';
+    gnewsSection.append(gnewsHint);
+
+    wrap.append(gnewsSection);
+
+    // Общие настройки
+    const refreshSelect = document.createElement('select');
+    refreshSelect.className = 'select';
+    refreshSelect.setAttribute('aria-label', 'Интервал обновления');
+    for (const [value, text] of [[15, '15 минут'], [30, '30 минут'], [60, '1 час'], [180, '3 часа']]) {
+      const option = document.createElement('option');
+      option.value = String(value);
+      option.textContent = text;
+      refreshSelect.append(option);
+    }
+    refreshSelect.value = String(settings.news.refreshMinutes);
+    refreshSelect.addEventListener('change', () => save({ news: { refreshMinutes: Number(refreshSelect.value) } }));
+    wrap.append(makeField('Обновлять не чаще, чем раз в', refreshSelect));
+
+    const maxSelect2 = document.createElement('select');
+    maxSelect2.className = 'select';
+    maxSelect2.setAttribute('aria-label', 'Макс. новостей');
+    for (const [value, text] of [[10, '10'], [15, '15'], [20, '20'], [30, '30'], [50, '50']]) {
+      const option = document.createElement('option');
+      option.value = String(value);
+      option.textContent = text;
+      maxSelect2.append(option);
+    }
+    maxSelect2.value = String(settings.news.max);
+    maxSelect2.addEventListener('change', () => save({ news: { max: Number(maxSelect2.value) } }));
+    wrap.append(makeField('Макс. новостей на вкладку', maxSelect2));
+
+    const hint2 = document.createElement('p');
+    hint2.className = 'settings-hint muted';
+    hint2.textContent = 'Бесплатный план GNews: 100 запросов в сутки, до 10 статей, задержка 12 часов. Ключ GNews не экспортируется в бэкап и не синхронизируется.';
+    wrap.append(hint2);
+
+    return wrap;
+
+    // Вспомогательная функция для модального окна редактирования источника
+    async function openEditSourceModal(idx, src) {
+      const isBuiltin = ['rozetked', 'habr-news', 'habr-ai', '4pda', 'gnews'].includes(src.id);
+      const modal = document.createElement('div');
+      modal.className = 'modal-overlay';
+      modal.innerHTML = `
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+          <header class="modal-head">
+            <h3 id="modalTitle">${isBuiltin ? 'Изменить' : 'Редактировать'} источник</h3>
+            <button class="icon-btn" type="button" data-close aria-label="Закрыть">×</button>
+          </header>
+          <form class="modal-body" id="editSourceForm">
+            <div class="field">
+              <label class="field-label">Название</label>
+              <input class="input" type="text" name="title" maxlength="40" placeholder="Название" required aria-label="Название">
+            </div>
+            <div class="field">
+              <label class="field-label">RSS URL (https://)</label>
+              <input class="input" type="url" name="url" maxlength="500" placeholder="https://example.com/rss.xml" required aria-label="RSS URL">
+            </div>
+            <div class="field">
+              <label class="check-row" style="margin:0;">
+                <input type="checkbox" name="enabled" ${src.enabled ? 'checked' : ''}>
+                <span>Включен</span>
+              </label>
+            </div>
+            <div class="error-box" style="display:none;"></div>
+          </form>
+          <footer class="modal-foot">
+            <button class="btn btn-ghost" type="button" data-cancel>Отмена</button>
+            <button class="btn btn-primary" type="submit" form="editSourceForm">${isBuiltin ? 'Сохранить' : 'Сохранить'}</button>
+          </footer>
+        </div>`;
+
+      const form = modal.querySelector('form');
+      const titleInput = modal.querySelector('input[name="title"]');
+      const urlInput = modal.querySelector('input[name="url"]');
+      const enabledInput = modal.querySelector('input[name="enabled"]');
+      const errorBox = modal.querySelector('.error-box');
+
+      titleInput.value = src.title;
+      urlInput.value = src.url;
+      enabledInput.checked = src.enabled;
+
+      function showError(msg) { errorBox.textContent = msg; errorBox.style.display = 'block'; }
+      function hideError() { errorBox.style.display = 'none'; errorBox.textContent = ''; }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        hideError();
+        const title = titleInput.value.trim().slice(0, 40);
+        const rawUrl = urlInput.value.trim();
+        const enabled = enabledInput.checked;
+        if (!title) return showError('Введите название');
+        if (!rawUrl) return showError('Введите адрес');
+        try {
+          const u = new URL(rawUrl);
+          if (u.protocol !== 'https:') return showError('Нужен адрес https://');
+          const sources = [...newsSettings().sources];
+          if (isBuiltin) {
+            sources[idx] = { ...sources[idx], title, url: u.href, enabled };
+          } else {
+            sources[idx] = { ...sources[idx], title, url: u.href, enabled };
+          }
+          await save({ news: { sources } });
+          closeModal();
+        } catch (e) { showError(e.message); }
+      });
+
+      function closeModal() {
+        modal.classList.remove('is-open');
+        setTimeout(() => modal.remove(), 200);
+      }
+
+      modal.querySelector('[data-close]').addEventListener('click', closeModal);
+      modal.querySelector('[data-cancel]').addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+      document.body.append(modal);
+      requestAnimationFrame(() => modal.classList.add('is-open'));
+      titleInput.focus();
+    }
+  }
+
   function renderSync() {
     const settings = store.state.settings;
     const status = makeStatus();
@@ -1035,6 +1592,7 @@ export function initSettings(ctx) {
       makeSection('Панели', 'Включайте нужные панели, выбирайте колонку и меняйте порядок. Изменения сразу применяются на странице.', renderWidgets()),
       makeSection('Внешний вид', 'Матовые полупрозрачные панели: плотность, размытие, скругление, акценты и фон.', renderAppearance()),
       makeSection('ИИ', 'Веб-режим работает без ключей. API включается вручную для OpenAI/Perplexity.', renderAi()),
+      makeSection('Новости', 'API-ключ GNews (бесплатный, gnews.io), теги, язык и частота обновления.', renderNews()),
       makeSection('Синхронизация', 'Необязательно. Только HTTPS, по умолчанию выключено.', renderSync()),
       makeSection('Данные', 'Экспорт, импорт и напоминание о бэкапе.', renderData()),
       makeSection('О расширении', '', renderAbout()),

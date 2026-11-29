@@ -318,7 +318,12 @@ export function mount(root, ctx) {
       addLinkBtn.addEventListener('click', () => linkForm.open());
       renameBtn.addEventListener('click', () => openGroupForm(group));
       delBtn.addEventListener('click', async () => {
-        if (!confirm(`Удалить группу «${group.title}» со всеми ссылками?`)) return;
+        const ok = await ctx.confirm(`Удалить группу «${group.title}» со всеми ссылками?`, {
+          title: 'Удаление группы',
+          okText: 'Удалить',
+          danger: true,
+        });
+        if (!ok) return;
         hideError();
         try {
           await store.update(

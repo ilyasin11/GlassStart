@@ -2,36 +2,33 @@
   "manifest_version": 3,
   "name": "Glass Start",
   "version": "1.3.0",
-  "description": "SearchView — минималистичная новая вкладка: часы+погода, поиск, ИИ-поиск (Perplexity, ChatGPT, DeepSeek, Qwen), заметки, задачи, быстрые ссылки.",
-  "chrome_url_overrides": {
-    "newtab": "newtab.html"
+  "description": "SearchView — минималистичная новая вкладка: часы+погода, поиск, ИИ, заметки, задачи, быстрые ссылки.",
+  "background": { "service_worker": "background.js" },
+  "action": {
+    "default_title": "Glass Start: включён (клик — выключить)",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }
   },
-  "background": {
-    "service_worker": "background.js"
+  "commands": {
+    "toggle-newtab": {
+      "suggested_key": { "default": "Alt+Shift+H", "mac": "Alt+Shift+H" },
+      "description": "Переключить Glass Start и стандартную новую вкладку Brave"
+    }
   },
-  "permissions": [
-    "storage",
-    "search",
-    "favicon",
-    "tabs"
-  ],
+  "permissions": ["storage", "search", "favicon", "tabs"],
   "host_permissions": [
     "https://api.open-meteo.com/*",
     "https://geocoding-api.open-meteo.com/*",
     "https://api.openai.com/*",
-    "https://api.perplexity.ai/*"
+    "https://api.perplexity.ai/*",
+    "https://gnews.io/*",
+    "https://rozetked.me/*",
+    "https://habr.com/*",
+    "https://4pda.to/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
   ],
-  "optional_host_permissions": [
-    "https://*/*"
-  ],
-  "icons": {
-    "16": "icons/16.png",
-    "32": "icons/32.png",
-    "48": "icons/48.png",
-    "128": "icons/128.png"
-  },
-  "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'"
-  },
+  "optional_host_permissions": ["https://*/*"],
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" },
   "minimum_chrome_version": "120"
 }
