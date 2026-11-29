@@ -1,0 +1,92 @@
+/* SearchView polish: подключается после style.css */
+:root {
+  --col-side: 280px;
+  --col-center-max: 760px;
+}
+
+.topbar { position: relative; }
+
+.layout {
+  grid-template-columns: var(--col-side) minmax(0, var(--col-center-max)) var(--col-side);
+  justify-content: center;
+}
+
+@media (max-width: 1199px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+.topbar-center .logo {
+  width: 36px;
+  height: 36px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.topbar-center .logo:hover { box-shadow: none; transform: scale(1.06); }
+.logo-mark { width: 32px; height: 32px; }
+
+.btn { height: 28px; padding: 0 10px; font-size: 12px; }
+.ai-actions .btn { height: 26px; padding: 0 10px; font-size: 12px; }
+
+.btn-primary {
+  background: rgba(var(--accent-rgb), 0.14);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  color: var(--text);
+  font-weight: 500;
+  box-shadow: none;
+}
+.btn-primary:hover {
+  background: rgba(var(--accent-rgb), 0.22);
+  border-color: rgba(var(--accent-rgb), 0.5);
+}
+
+.chip.is-active,
+.seg.is-active,
+.ai-tab.is-active {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--glass-border);
+  font-weight: 500;
+  box-shadow: inset 0 -1.5px 0 var(--accent);
+}
+
+.ai-tab { height: 26px; padding: 0 12px; font-size: 12px; }
+.ai-input { font-size: 12px; }
+
+.prio-3 .prio-dot,
+.prio-2 .prio-dot,
+.prio-1 .prio-dot { box-shadow: none; }
+
+/* Быстрые ссылки: значок и подпись, без домена. */
+.links-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.links-grid .link-main { justify-content: center; min-height: 68px; padding: 8px 4px; }
+.links-grid .link-host { display: none; }
+.links-grid .link-title { display: block; width: 100%; }
+.links-grid .tile-actions {
+  position: absolute;
+  inset: 2px 2px auto auto;
+  flex-direction: row;
+  padding: 0;
+  pointer-events: none;
+}
+.links-grid .link-tile:hover .tile-actions,
+.links-grid .link-tile:focus-within .tile-actions { pointer-events: auto; }
+<<<<<<< Updated upstream
+=======
+
+/* Ensure AI tabs from style.css work correctly with SearchView */
+.ai-tabs {
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.ai-tab {
+  height: 26px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+/* Modal adjustments for settings drawer */
+.modal-body .input { font-size: 12px; padding: 7px 9px; height: 28px; }
+.modal-body .check-row { font-size: 12px; }
+.modal-body .btn { height: 28px; padding: 0 12px; font-size: 11.5px; }
+>>>>>>> Stashed changes
