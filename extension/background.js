@@ -19,7 +19,7 @@ async function updateBadge() {
 
 async function setMode(enabled, tab) {
   await chrome.storage.local.set({ redirectNewTab: enabled });
-  if (!tab || tab.id == null) return;
+  if (!tab || tab.id == null || tab.incognito) return; // в инкогнито вкладку не трогаем
   const url = tab.url || tab.pendingUrl || '';
   try {
     if (!enabled && isExt(url)) await chrome.tabs.update(tab.id, { url: NATIVE_NTP_URL });
@@ -29,6 +29,7 @@ async function setMode(enabled, tab) {
 
 chrome.tabs.onCreated.addListener(async (tab) => {
   try {
+    if (tab.incognito) return; // в инкогнито страницу расширения открыть нельзя
     if (!(await isEnabled())) return;
     const url = tab.pendingUrl || tab.url || '';
     if (isNative(url)) await chrome.tabs.update(tab.id, { url: EXT_NEWTAB_URL });
