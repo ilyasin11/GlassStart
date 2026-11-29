@@ -288,7 +288,14 @@ async function syncOnOpen() {
   }
 }
  
+let isBooting = false;
+ 
 async function boot() {
+  if (isBooting) {
+    console.log('[Glass Start] boot() already running, skipping');
+    return;
+  }
+  isBooting = true;
   console.log('[Glass Start] boot() started');
  
   try {
@@ -296,17 +303,24 @@ async function boot() {
     console.log('[Glass Start] store loaded, disabled:', store.state.settings?.disabled);
   } catch (e) {
     console.error('[Glass Start] store.load() failed:', e);
-    // Continue with default state
   }
  
-  // If disabled, try to navigate to default newtab via background script (non-blocking)
-  if (store.state.settings?.disabled) {
+  // If disabled, navigate to native newtab ONLY if we're on the extension page
+  const isExtensionPage = location.protocol === 'chrome-extension:';
+  if (store.state.settings?.disabled && isExtensionPage) {
     console.log('[Glass Start] disabled=true, navigating to chrome://newtab/');
     sendToBackground('goto-default-newtab');
     setTimeout(() => {
       try { window.location.replace('chrome://newtab/'); } catch {}
     }, 300);
+    isBooting = false;
     return;
+  }
+ 
+  // If somehow disabled but not on extension page, force enable
+  if (store.state.settings?.disabled && !isExtensionPage) {
+    console.log('[Glass Start] disabled=true but not on extension page, forcing enable');
+    try { await store.updateSettings({ disabled: false }, { source: 'toggle' }); } catch {}
   }
  
   try { applyAppearance(); console.log('[Glass Start] appearance applied'); } catch (e) { console.error('[Glass Start] applyAppearance failed:', e); }
@@ -409,6 +423,7 @@ async function boot() {
   } catch (e) { console.error('[Glass Start] store subscribe failed:', e); }
  
   console.log('[Glass Start] boot() completed');
+  isBooting = false;
 
   syncOnOpen();
 }
