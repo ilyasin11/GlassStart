@@ -15,16 +15,6 @@
   .layout { grid-template-columns: minmax(0, 1fr); }
 }
 
-.topbar-center .logo {
-  width: 36px;
-  height: 36px;
-  background: none;
-  border: 0;
-  box-shadow: none;
-}
-.topbar-center .logo:hover { box-shadow: none; transform: scale(1.06); }
-.logo-mark { width: 32px; height: 32px; }
-
 .btn { height: 28px; padding: 0 10px; font-size: 12px; }
 .ai-actions .btn { height: 26px; padding: 0 10px; font-size: 12px; }
 
