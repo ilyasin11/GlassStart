@@ -55,3 +55,5 @@ header,section div{display:flex;align-items:center;justify-content:space-between
 #pet.coffee .sign{top:52px;right:2px}
 @keyframes trail{to{translate:-15px;opacity:0}}@keyframes wave{from{rotate:96deg}to{rotate:155deg}}@keyframes shake{from{translate:-2px}to{translate:2px}}@keyframes hop{50%{translate:0 -15px}}@keyframes swing{from{rotate:55deg}to{rotate:-55deg}}
 @media(prefers-reduced-motion:reduce){#pet *{animation:none!important}}
+output{box-sizing:border-box;width:max-content;max-width:min(275px,calc(100vw - 16px));line-height:1.45;padding:11px 15px;border-radius:16px;box-shadow:0 6px 24px #100c3566;pointer-events:none}
+output:after{content:'';position:absolute;bottom:-6px;left:var(--tip);width:11px;height:11px;transform:translateX(-50%) rotate(45deg);background:#191930;border-right:1px solid #fff4;border-bottom:1px solid #fff4}

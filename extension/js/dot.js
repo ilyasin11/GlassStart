@@ -3,7 +3,7 @@ const host=document.createElement('div')
 document.body.append(host)
 const root=host.attachShadow({mode:'open'})
 root.innerHTML=`<link rel="stylesheet" href="css/dot.css">
-<div class="station"><div class="screen">✧</div><div class="plant">☘</div></div><div class="bed"><b></b></div><div id="pet"><output hidden></output><button id="bot" aria-label="Открыть Dot" title="Dot">
+<div class="station"><div class="screen">✧</div><div class="plant">☘</div></div><div class="bed"><b></b></div><div id="pet"><output hidden></output><button id="bot" aria-label="Открыть Dot">
 <div class="body"><i></i><i></i><b></b><em></em><em></em></div><div class="head"><div class="visor"></div></div>
 <div class="sign"></div><div class="game">✚ ••</div><small>Zzz</small></button></div>
 <section hidden><header><strong>◉　Dot</strong><button id="close" aria-label="Закрыть">×</button></header>
@@ -16,9 +16,24 @@ root.innerHTML=`<link rel="stylesheet" href="css/dot.css">
 <p id="msg" role="status"></p><button id="idle">Снять задачу с виджета</button>
 <button id="rest">Припарковать</button></section>`
 const $=s=>root.querySelector(s),pet=$('#pet'),panel=$('section'),bubble=$('output')
+root.append(bubble)
 const facts=['Свет от Солнца идёт до Земли около восьми минут.','У осьминога три сердца.','На Венере звёздные сутки длиннее года.','Первый патент на стереолитографию выдали в 1986 году.']
-let state={},timer,working=false,phase=0,previous,travel,alarm
-function say(s){clearTimeout(timer);bubble.textContent=s;bubble.hidden=false;timer=setTimeout(()=>bubble.hidden=true,5500)}
+let state={},factIndex=0,working=false,phase=0,previous,travel,alarm
+function positionBubble(){
+ const head=$('.head').getBoundingClientRect()
+ const center=head.left+head.width/2
+ const width=bubble.offsetWidth
+ const x=Math.max(8,Math.min(center-width/2,innerWidth-width-8))
+ bubble.style.left=x+'px'
+ bubble.style.bottom=(innerHeight-head.top+18)+'px'
+ bubble.style.setProperty('--tip',(center-x)+'px')
+}
+function say(){
+ const showStatus=working||state.gsStatus==='wait'||state.gsStatus==='done'
+ bubble.textContent=showStatus?$('#status').textContent:facts[factIndex++%facts.length]
+ bubble.hidden=false
+ positionBubble()
+}
 const msg=s=>$('#msg').textContent=s
 const act=(id,fn)=>$(id).onclick=async()=>{try{msg('');await fn()}catch(e){msg(e.message)}}
 async function save(patch){await chrome.storage.local.set(patch);Object.assign(state,patch);render()}
@@ -29,6 +44,7 @@ function render(){
  $('#usage').textContent=state.gsUsage?state.gsUsage.text+'\n'+new Date(state.gsUsage.time).toLocaleString('ru-RU'):'Откройте ChatGPT → Настройки → Использование, затем нажмите кнопку ниже.'
  $('#rest').textContent=state.gsPark?'Разрешить движение':'Припарковать'
  const signal=[state.gsStatus,state.gsTask,state.gsPark].join('|')
+ if(!bubble.hidden){if(signal!==previous)say();return}
  if(signal!==previous){previous=signal;phase=0;cycle()}
 }
 async function tabs(){
@@ -41,9 +57,9 @@ async function tabs(){
 function close(){if(panel.hidden)return;panel.hidden=true;bubble.hidden=true;cycle()}
 $('#close').onclick=close
 $('#bot').onclick=()=>{if(!panel.hidden)return close();panel.hidden=false;bubble.hidden=true;tabs();render();pose('talk')}
-$('#bot').onmouseenter=()=>{if(panel.hidden){pose('wink');say(working?$('#status').textContent:facts[Math.floor(Math.random()*facts.length)])}}
+$('#bot').onmouseenter=()=>{if(panel.hidden){clearTimeout(alarm);pose('wink');say()}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})
-$('#bot').onmouseleave=()=>{if(panel.hidden){clearTimeout(alarm);alarm=setTimeout(cycle,1600)}}
+$('#bot').onmouseleave=()=>{bubble.hidden=true;if(panel.hidden){clearTimeout(alarm);alarm=setTimeout(cycle,1600)}}
 act('#reload',tabs)
 act('#open',()=>chrome.tabs.create({url:'https://chatgpt.com/dots'}))
 act('#bind',async()=>{
@@ -115,7 +131,6 @@ function pose(name){
  }
  pet.className=name
  $('.sign').textContent=({joy:'✦ ✓ ✦',think:'?',surprise:'!',worry:'⚠',tired:'▱',talk:'•••',love:'♥',coffee:'☕'})[name]||''
- bubble.style.left=Math.max(0,Math.min(pet.offsetLeft,innerWidth-255))+'px'
 }
 function cycle(){
  clearTimeout(alarm)
@@ -143,5 +158,5 @@ function cycle(){
  travel=pet.animate([{left:start+'px'},{left:end+'px'}],{duration:Math.min(4500,400+Math.abs(end-start)*2.5),easing:'ease-in-out'})
  travel.onfinish=arrive
 }
-window.addEventListener('resize',()=>{pose('think');cycle()})
+window.addEventListener('resize',()=>{if(!bubble.hidden)positionBubble();else{pose('think');cycle()}})
 document.addEventListener('visibilitychange',cycle)

@@ -37,6 +37,7 @@ export const DEFAULT_AI_PROVIDERS = [
 ];
 
 export const DEFAULT_SETTINGS = {
+  layoutVersion: 2,
   widgets: {
     clock: true,
     weather: true,
@@ -48,17 +49,17 @@ export const DEFAULT_SETTINGS = {
     limits: true,
     news: true,
   },
-  order: [...WIDGET_IDS],
+  order: ['clock','weather','search','links','ai','notes','tasks','news','limits'],
   columns: {
     clock: 'left',
     weather: 'left',
     search: 'center',
     ai: 'center',
-    notes: 'center',
-    tasks: 'center',
+    notes: 'left',
+    tasks: 'right',
     links: 'right',
     limits: 'left',
-    news: 'right',
+    news: 'center',
   },
   city: 'Ярославль',
   clock24: true,
@@ -494,7 +495,17 @@ class Store {
   async load() {
     try {
       const data = await chrome.storage.local.get(KEY);
-      if (data && data[KEY]) this.state = normalize(data[KEY]);
+      if (data && data[KEY]) {
+        this.state = normalize(data[KEY]);
+        const saved = data[KEY].settings;
+        const old = { ...DEFAULT_SETTINGS.columns, notes:'center', tasks:'center', news:'right' };
+        const ids = WIDGET_IDS.filter(id => id !== 'limits' || saved?.order?.includes(id));
+        if (saved && !saved.layoutVersion && saved.order?.join() === ids.join() &&
+            ids.every(id => saved.columns?.[id] === old[id])) {
+          this.state.settings.columns = { ...DEFAULT_SETTINGS.columns };
+          this.state.settings.order = [...DEFAULT_SETTINGS.order];
+        }
+      }
     } catch (error) {
       console.warn('O R B I T: не удалось прочитать chrome.storage.local', error);
     }

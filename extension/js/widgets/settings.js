@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SETTINGS,
   buildProviderUrl,
   deleteBackgroundImage,
   downloadBackup,
@@ -288,7 +289,16 @@ export function initSettings(ctx) {
       list.append(item);
     });
 
-    return list;
+    const reset = document.createElement('button');
+    reset.className = 'btn';
+    reset.type = 'button';
+    reset.textContent = 'Вернуть расположение по умолчанию';
+    reset.onclick = async () => {
+      if (await save({ order: [...DEFAULT_SETTINGS.order], columns: {...DEFAULT_SETTINGS.columns} })) rerender();
+    };
+    const wrap = document.createElement('div');
+    wrap.append(reset, list);
+    return wrap;
   }
 
   function renderAppearance() {

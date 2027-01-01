@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "O R B I T",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "O R B I T — минималистичная новая вкладка: часы+погода, поиск, ИИ, заметки, задачи, быстрые ссылки.",
   "background": { "service_worker": "background.js" },
   "action": {
