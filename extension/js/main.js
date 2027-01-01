@@ -1,3 +1,4 @@
+import {mount as mountLimits} from './widgets/limits.js';
 import {
   WIDGET_IDS,
   downloadBackup,
@@ -24,6 +25,7 @@ const WIDGETS = {
   notes: { title: 'Заметки', mount: mountNotes, column: 'center' },
   tasks: { title: 'Задачи', mount: mountTasks, column: 'center' },
   links: { title: 'Быстрые ссылки', mount: mountLinks, column: 'right' },
+  limits: { title: 'Лимиты ChatGPT', mount: mountLimits, column: 'left' },
   news: { title: 'Новости', mount: mountNews, column: 'right' },
 };
 
@@ -78,7 +80,7 @@ function toast(message, options = {}) {
     action.textContent = options.action;
     action.addEventListener('click', () => {
       hideToast();
-      try { options.onAction(); } catch (error) { console.error('Glass Start: действие тоста', error); }
+      try { options.onAction(); } catch (error) { console.error('O R B I T: действие тоста', error); }
     });
     toastEl.append(action);
     toastEl.classList.add('has-action');
@@ -146,7 +148,7 @@ function sendToBackground(message, expectResponse = false) {
     try {
       chrome.runtime.sendMessage(message, (response) => {
         if (chrome.runtime.lastError) {
-          console.warn('[Glass Start] sendMessage:', chrome.runtime.lastError.message);
+          console.warn('[O R B I T] sendMessage:', chrome.runtime.lastError.message);
           resolve(false);
           return;
         }
@@ -226,7 +228,7 @@ async function applyBackground() {
       bgImageEl.style.backgroundImage = `url("${bgUrl}")`;
     }
   } catch (error) {
-    console.warn('Glass Start: не удалось загрузить фон', error);
+    console.warn('O R B I T: не удалось загрузить фон', error);
   }
 }
 
@@ -241,7 +243,7 @@ function getColumnEl(column) {
 
 function renderGrid() {
   for (const item of mounted) {
-    try { item.destroy?.(); } catch (error) { console.error('Glass Start: ошибка при выключении виджета', error); }
+    try { item.destroy?.(); } catch (error) { console.error('O R B I T: ошибка при выключении виджета', error); }
   }
   mounted = [];
   colLeft.replaceChildren();
@@ -296,9 +298,9 @@ async function syncOnOpen() {
 
   try {
     const result = await syncNow({ silent: true });
-    if (result && result.ok === false) console.warn('Glass Start: синхронизация', result.message);
+    if (result && result.ok === false) console.warn('O R B I T: синхронизация', result.message);
   } catch (error) {
-    console.warn('Glass Start: синхронизация не удалась', error);
+    console.warn('O R B I T: синхронизация не удалась', error);
   }
 }
  
@@ -306,17 +308,17 @@ let isBooting = false;
  
 async function boot() {
   if (isBooting) {
-    console.log('[Glass Start] boot() already running, skipping');
+    console.log('[O R B I T] boot() already running, skipping');
     return;
   }
   isBooting = true;
-  console.log('[Glass Start] boot() started');
+  console.log('[O R B I T] boot() started');
  
   try {
     await store.load();
-    console.log('[Glass Start] store loaded, disabled:', store.state.settings?.disabled);
+    console.log('[O R B I T] store loaded, disabled:', store.state.settings?.disabled);
   } catch (e) {
-    console.error('[Glass Start] store.load() failed:', e);
+    console.error('[O R B I T] store.load() failed:', e);
   }
  
   // Миграция: постоянный флаг disabled больше не используется.
@@ -325,16 +327,16 @@ async function boot() {
   }
 
 
-  try { applyAppearance(); console.log('[Glass Start] appearance applied'); } catch (e) { console.error('[Glass Start] applyAppearance failed:', e); }
-  try { await applyBackground(); console.log('[Glass Start] background applied'); } catch (e) { console.error('[Glass Start] applyBackground failed:', e); }
-  try { renderGrid(); console.log('[Glass Start] grid rendered'); } catch (e) { console.error('[Glass Start] renderGrid failed:', e); }
-  try { checkBackupBanner(); console.log('[Glass Start] backup banner checked'); } catch (e) { console.error('[Glass Start] checkBackupBanner failed:', e); }
+  try { applyAppearance(); console.log('[O R B I T] appearance applied'); } catch (e) { console.error('[O R B I T] applyAppearance failed:', e); }
+  try { await applyBackground(); console.log('[O R B I T] background applied'); } catch (e) { console.error('[O R B I T] applyBackground failed:', e); }
+  try { renderGrid(); console.log('[O R B I T] grid rendered'); } catch (e) { console.error('[O R B I T] renderGrid failed:', e); }
+  try { checkBackupBanner(); console.log('[O R B I T] backup banner checked'); } catch (e) { console.error('[O R B I T] checkBackupBanner failed:', e); }
  
   try {
     settingsApi = initSettings(ctx);
-    console.log('[Glass Start] settings initialized');
+    console.log('[O R B I T] settings initialized');
   } catch (e) {
-    console.error('[Glass Start] initSettings failed:', e);
+    console.error('[O R B I T] initSettings failed:', e);
   }
  
   // Settings button
@@ -342,27 +344,27 @@ async function boot() {
     const settingsBtn = document.getElementById('openSettings');
     if (settingsBtn) {
       settingsBtn.addEventListener('click', () => settingsApi?.open());
-      console.log('[Glass Start] settings button bound');
+      console.log('[O R B I T] settings button bound');
     } else {
-      console.warn('[Glass Start] openSettings button not found');
+      console.warn('[O R B I T] openSettings button not found');
     }
-  } catch (e) { console.error('[Glass Start] settings button bind failed:', e); }
+  } catch (e) { console.error('[O R B I T] settings button bind failed:', e); }
  
   try {
     const btn = document.getElementById('openDefaultTab');
     if (btn) {
-      const label = 'Выключить Glass Start (вернуть стандартную вкладку Brave)';
+      const label = 'Выключить O R B I T (вернуть стандартную вкладку Brave)';
       btn.setAttribute('aria-label', label);
       btn.title = label;
       btn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>`;
       btn.addEventListener('click', async () => {
         const res = await sendToBackground({ type: 'disable-and-go-native' }, true);
-        if (!res || !res.ok) toast('Не удалось выключить Glass Start');
+        if (!res || !res.ok) toast('Не удалось выключить O R B I T');
       });
     } else {
-      console.warn('[Glass Start] openDefaultTab button not found');
+      console.warn('[O R B I T] openDefaultTab button not found');
     }
-  } catch (e) { console.error('[Glass Start] default tab button setup failed:', e); }
+  } catch (e) { console.error('[O R B I T] default tab button setup failed:', e); }
 
 
   // Backup buttons
@@ -378,16 +380,16 @@ async function boot() {
       try { await store.updateSettings({ backupSnoozedAt: new Date().toISOString() }, { source: 'backup' }); }
       catch { /* игнор */ }
     });
-    console.log('[Glass Start] backup buttons bound');
-  } catch (e) { console.error('[Glass Start] backup buttons failed:', e); }
+    console.log('[O R B I T] backup buttons bound');
+  } catch (e) { console.error('[O R B I T] backup buttons failed:', e); }
  
   // Ctrl+, for settings
   try {
     document.addEventListener('keydown', (event) => {
       if ((event.ctrlKey || event.metaKey) && event.key === ',') { event.preventDefault(); settingsApi?.open(); }
     });
-    console.log('[Glass Start] keydown listener added');
-  } catch (e) { console.error('[Glass Start] keydown listener failed:', e); }
+    console.log('[O R B I T] keydown listener added');
+  } catch (e) { console.error('[O R B I T] keydown listener failed:', e); }
  
   // Store subscription
   try {
@@ -402,12 +404,12 @@ async function boot() {
           if (signature !== layoutSignature) renderGrid();
         }
         if (detail.source === 'backup' || detail.source === 'settings') checkBackupBanner();
-      } catch (e) { console.error('[Glass Start] store subscription error:', e); }
+      } catch (e) { console.error('[O R B I T] store subscription error:', e); }
     });
-    console.log('[Glass Start] store subscription added');
-  } catch (e) { console.error('[Glass Start] store subscribe failed:', e); }
+    console.log('[O R B I T] store subscription added');
+  } catch (e) { console.error('[O R B I T] store subscribe failed:', e); }
  
-  console.log('[Glass Start] boot() completed');
+  console.log('[O R B I T] boot() completed');
   isBooting = false;
 
   syncOnOpen();
@@ -424,7 +426,7 @@ function checkBackupBanner() {
 }
 
 boot().catch((error) => {
-  console.error('Glass Start: ошибка запуска', error);
+  console.error('O R B I T: ошибка запуска', error);
   isBooting = false;
   toast(`Не удалось запустить страницу: ${error.message}`);
 });

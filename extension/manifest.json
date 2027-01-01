@@ -1,17 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "Glass Start",
-  "version": "1.4.0",
-  "description": "SearchView — минималистичная новая вкладка: часы+погода, поиск, ИИ, заметки, задачи, быстрые ссылки.",
+  "name": "O R B I T",
+  "version": "1.5.0",
+  "description": "O R B I T — минималистичная новая вкладка: часы+погода, поиск, ИИ, заметки, задачи, быстрые ссылки.",
   "background": { "service_worker": "background.js" },
   "action": {
-    "default_title": "Glass Start: включён (клик — выключить)",
+    "default_title": "O R B I T: включён (клик — выключить)",
     "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }
   },
   "commands": {
     "toggle-newtab": {
       "suggested_key": { "default": "Alt+Shift+H", "mac": "Alt+Shift+H" },
-      "description": "Переключить Glass Start и стандартную новую вкладку Brave"
+      "description": "Переключить O R B I T и стандартную новую вкладку Brave"
     }
   },
   "permissions": ["scripting", "storage", "search", "favicon", "tabs"],

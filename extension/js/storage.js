@@ -1,5 +1,5 @@
 /**
- * storage.js — единая точка работы с данными Glass Start.
+ * storage.js — единая точка работы с данными O R B I T.
  *
  * Всё состояние лежит в chrome.storage.local под ключом "glassstart".
  * chrome.storage.sync намеренно не используется: маленькая квота и
@@ -14,6 +14,7 @@ export const WIDGET_IDS = [
   'notes',
   'tasks',
   'links',
+  'limits',
   'news',
 ];
 
@@ -44,6 +45,7 @@ export const DEFAULT_SETTINGS = {
     notes: true,
     tasks: true,
     links: true,
+    limits: true,
     news: true,
   },
   order: [...WIDGET_IDS],
@@ -55,6 +57,7 @@ export const DEFAULT_SETTINGS = {
     notes: 'center',
     tasks: 'center',
     links: 'right',
+    limits: 'left',
     news: 'right',
   },
   city: 'Ярославль',
@@ -125,7 +128,7 @@ function defaultState() {
         id: uid(),
         title: 'Добро пожаловать',
         body: [
-          '# Glass Start',
+          '# O R B I T',
           '',
           'Это локальная страница новой вкладки. Данные хранятся только в браузере.',
           '',
@@ -493,7 +496,7 @@ class Store {
       const data = await chrome.storage.local.get(KEY);
       if (data && data[KEY]) this.state = normalize(data[KEY]);
     } catch (error) {
-      console.warn('Glass Start: не удалось прочитать chrome.storage.local', error);
+      console.warn('O R B I T: не удалось прочитать chrome.storage.local', error);
     }
     this.emit('load');
     return this.state;
@@ -509,7 +512,7 @@ class Store {
       try {
         listener(reason, detail);
       } catch (error) {
-        console.error('Glass Start: ошибка обработчика состояния', error);
+        console.error('O R B I T: ошибка обработчика состояния', error);
       }
     }
   }
@@ -575,7 +578,7 @@ export async function setWeatherCache(cache) {
   try {
     await chrome.storage.local.set({ [WEATHER_KEY]: cache });
   } catch (error) {
-    console.warn('Glass Start: не удалось закэшировать погоду', error);
+    console.warn('O R B I T: не удалось закэшировать погоду', error);
   }
 }
 
@@ -678,7 +681,7 @@ export async function importBackup(file) {
     throw new Error('Не удалось прочитать JSON: файл повреждён или это не JSON');
   }
   if (!isPlainObject(raw) || !isPlainObject(raw.settings)) {
-    throw new Error('Это не похоже на резервную копию Glass Start');
+    throw new Error('Это не похоже на резервную копию O R B I T');
   }
 
   const next = normalize(raw);

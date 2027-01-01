@@ -61,7 +61,7 @@ function attachImage(img, url, onFail) {
         img.src = URL.createObjectURL(blob);
         return;
       } catch (error) {
-        console.warn('[Glass Start] картинка не загрузилась:', url, error.message);
+        console.warn('[O R B I T] картинка не загрузилась:', url, error.message);
       }
     }
     onFail();

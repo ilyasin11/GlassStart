@@ -95,9 +95,9 @@
     const version = (versionInput.value || '1.0.0').trim();
     const manifest = {
       manifest_version: 3,
-      name: 'Glass Start Theme',
+      name: 'O R B I T Theme',
       version,
-      description: 'Тёмная стеклянная тема в палитре Glass Start: графит, холодный серо-голубой и тёплый оранжевый акцент.',
+      description: 'Тёмная стеклянная тема в палитре O R B I T: графит, холодный серо-голубой и тёплый оранжевый акцент.',
       theme: {
         colors: {
           frame: BASE_COLORS.frame,

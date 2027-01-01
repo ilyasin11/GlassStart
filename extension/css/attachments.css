@@ -1,1 +1,12 @@
 .gs-files{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px}.gs-files[hidden]{display:none}.gs-files span{opacity:.75}.gs-files div{display:flex;gap:5px;flex-wrap:wrap;min-width:0}.gs-files div button{overflow:hidden;text-overflow:ellipsis;max-width:180px;white-space:nowrap}.gs-hover{outline:2px dashed #85dbff;border-radius:16px}
+.orbit-brand{display:flex;align-items:center;gap:10px;font:750 22px system-ui;letter-spacing:.055em;margin-right:auto;white-space:nowrap}
+.orbit-brand img{width:44px;height:44px;filter:drop-shadow(0 2px 9px #957aff70)}
+[data-widget=limits]{background:linear-gradient(135deg,#251b49eb,#101936e8);color:#faf8ff;border:1px solid #aa91ff55;border-radius:20px;box-shadow:inset 0 1px #fff2,0 8px 26px #0e09232b;padding:15px}
+.limit-top,.limit-grid{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.limit-top strong{font:650 15px system-ui}.limit-top button{font-size:19px;color:#e3ddff}
+.limit-grid{margin:12px 0}.meter{position:relative;display:grid;place-content:center;text-align:center;flex:none;width:87px;height:87px;background:conic-gradient(#63e4e6,#7783ff var(--level),#ffffff16 var(--level));border-radius:50%}
+.meter:before{content:'';position:absolute;inset:7px;background:#171735;border-radius:50%}.meter>*{position:relative}.meter b{font-size:20px}.meter small{font-size:10px}
+.limits-list,.limit-time,[data-widget=limits] p{font-size:12px;line-height:1.55;color:#d9defe;overflow-wrap:anywhere}
+.limits-list div+div{border-top:1px solid #fff2;padding-top:5px;margin-top:5px}
+[data-widget=limits] p:empty{display:none}
+@media(max-width:470px){.orbit-brand{font-size:15px;gap:4px}.orbit-brand img{width:29px;height:29px}}

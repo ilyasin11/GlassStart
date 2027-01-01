@@ -13,7 +13,7 @@ async function updateBadge() {
   await chrome.action.setBadgeText({ text: enabled ? '' : 'OFF' });
   await chrome.action.setBadgeBackgroundColor({ color: '#6b7280' });
   await chrome.action.setTitle({
-    title: enabled ? 'Glass Start: включён (клик — выключить)' : 'Glass Start: выключен (клик — включить)',
+    title: enabled ? 'O R B I T: включён (клик — выключить)' : 'O R B I T: выключен (клик — включить)',
   });
 }
 
@@ -24,7 +24,7 @@ async function setMode(enabled, tab) {
   try {
     if (!enabled && isExt(url)) await chrome.tabs.update(tab.id, { url: NATIVE_NTP_URL });
     if (enabled && isNative(url)) await chrome.tabs.update(tab.id, { url: EXT_NEWTAB_URL });
-  } catch (e) { console.error('[Glass Start][bg] setMode failed', e); }
+  } catch (e) { console.error('[O R B I T][bg] setMode failed', e); }
 }
 
 chrome.tabs.onCreated.addListener(async (tab) => {
@@ -33,7 +33,7 @@ chrome.tabs.onCreated.addListener(async (tab) => {
     if (!(await isEnabled())) return;
     const url = tab.pendingUrl || tab.url || '';
     if (isNative(url)) await chrome.tabs.update(tab.id, { url: EXT_NEWTAB_URL });
-  } catch (e) { console.warn('[Glass Start][bg] redirect failed', e); }
+  } catch (e) { console.warn('[O R B I T][bg] redirect failed', e); }
 });
 
 chrome.action.onClicked.addListener(async (tab) => {

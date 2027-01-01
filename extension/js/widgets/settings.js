@@ -19,6 +19,7 @@ const WIDGET_NAMES = {
   notes: 'Заметки',
   tasks: 'Задачи',
   ai: 'ИИ-поиск',
+  limits: 'Лимиты ChatGPT',
   news: 'Новости',
 };
 
@@ -1581,7 +1582,7 @@ export function initSettings(ctx) {
     wrap.className = 'settings-grid';
     const text = document.createElement('p');
     text.className = 'settings-hint muted';
-    text.textContent = 'Glass Start 1.3.0. Все данные хранятся локально, сетевые запросы — только к Open-Meteo, выбранному вами ИИ и странице погоды по клику.';
+    text.textContent = 'O R B I T 1.3.0. Все данные хранятся локально, сетевые запросы — только к Open-Meteo, выбранному вами ИИ и странице погоды по клику.';
     wrap.append(text);
     return wrap;
   }

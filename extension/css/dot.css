@@ -25,3 +25,33 @@ section,output{background:linear-gradient(135deg,#313051ee,#11152bf5);border:1px
 section{bottom:104px;left:14px;width:min(350px,85vw);max-height:70vh;overflow:auto}output{bottom:107px;left:0;width:210px;pointer-events:none}
 header,section div{display:flex;align-items:center;justify-content:space-between;gap:6px}strong{font-size:17px}p{white-space:pre-line;color:#d9defe}button,textarea,select{font:inherit;color:white;border:1px solid #fff2;background:#ffffff14;border-radius:12px;padding:9px;cursor:pointer}textarea,select{display:block;width:100%;box-sizing:border-box;margin:8px 0}textarea{resize:vertical;cursor:text}option{background:#242340}label{display:block;margin-top:12px}hr{border:0;border-top:1px solid #fff3;margin:15px 0}#send,button:hover{background:#7552cf}#msg{color:#8df9df}
 @media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important}}
+.station,.bed{position:fixed;bottom:9px;pointer-events:none;z-index:2147483599;filter:drop-shadow(0 4px 6px #06022188)}
+.station{left:10px;width:144px;height:24px;border-top:7px solid #aa86fa;border-radius:4px;box-shadow:0 -4px 10px #855bea44}
+.station:after{content:'';position:absolute;inset:0 10px;border-inline:7px solid #514377}
+.screen{position:absolute;right:5px;bottom:33px;width:48px;height:34px;background:linear-gradient(135deg,#402c74,#090d32);border:2px solid #958bff;border-radius:6px;box-shadow:0 0 15px #8c62ff;color:#7affff;text-align:center;font-size:24px;transform:skew(-6deg)}
+.plant{position:absolute;bottom:29px;font-size:29px;color:#75efcf}
+.bed{right:12px;width:146px;height:34px;border-radius:19px 9px 10px 10px;background:linear-gradient(#c9a4ff,#6753a0 60%,#362457);box-shadow:inset 0 2px #e6ccff}
+.bed:after{content:'';position:absolute;bottom:27px;right:0;width:48px;height:20px;background:#ffe0ff;border-radius:18px;rotate:-12deg}
+.bed b{position:absolute;left:8px;top:-3px;background:linear-gradient(135deg,#654cc5,#c6aaef);width:74px;height:28px;border-radius:11px}
+#pet .sign{top:-7px;right:-8px;color:#ffbcff;font:bold 20px system-ui;text-shadow:0 0 6px #8624fc;animation:bob 1s infinite}
+#bot{background:none}.left #bot{transform:scaleX(-1)}
+.head:after{content:'';position:absolute;left:-4px;top:17px;width:9px;height:16px;border:2px solid #c186ff;border-radius:8px;background:#7a58d1;box-shadow:0 0 7px #c777fa}
+#pet.run .head{rotate:12deg}#pet.run .body i{animation:swing .21s infinite alternate}
+#pet.run .body i+i{animation-delay:-.21s}
+.run #bot:before{content:'';position:absolute;left:-20px;top:52px;width:34px;height:2px;background:linear-gradient(90deg,transparent,#60f7ff);box-shadow:8px -13px 3px #be7eff;animation:trail .35s infinite}
+#pet.busy .head{rotate:10deg}#pet.busy .body i+i{translate:8px 8px;rotate:-55deg}
+#pet.busy .visor:before,#pet.busy .visor:after{height:6px;width:10px;rotate:18deg}
+#pet.busy .visor:after{rotate:-18deg}
+#pet.rest #bot{rotate:65deg;translate:0 9px}#pet.rest small{rotate:-65deg;right:47px;top:-10px}
+#pet.joy #bot{animation:hop .65s infinite}#pet.joy .body i,#pet.talk .body i{transform-origin:top;animation:wave .45s alternate infinite}
+#pet.joy .body i+i{rotate:-130deg}
+#pet.think .head{rotate:-18deg}#pet.think .body i+i{translate:-6px -9px;z-index:2;rotate:42deg}
+#pet.surprise .visor:before,#pet.surprise .visor:after{width:10px;height:13px;border-radius:50%}
+#pet.surprise .head{translate:0 -5px;scale:1.08}
+#pet.worry .head{animation:shake .25s infinite alternate}#pet.worry .sign{color:#ff997e}
+#pet.tired .head{top:22px;rotate:9deg}#pet.tired .visor:before,#pet.tired .visor:after,#pet.wink .visor:after{height:3px;top:17px}
+#pet.love .visor:before,#pet.love .visor:after{content:'♥';background:none;box-shadow:none;color:#fc93fa;font:bold 16px system-ui;top:5px;translate:-4px 0}
+#pet.talk .visor:before,#pet.talk .visor:after,#pet.joy .visor:before,#pet.joy .visor:after{border-radius:50% 50% 0 0;background:none;box-shadow:none;border-top:4px solid cyan;width:11px;top:11px;translate:-2px 0}
+#pet.coffee .sign{top:52px;right:2px}
+@keyframes trail{to{translate:-15px;opacity:0}}@keyframes wave{from{rotate:96deg}to{rotate:155deg}}@keyframes shake{from{translate:-2px}to{translate:2px}}@keyframes hop{50%{translate:0 -15px}}@keyframes swing{from{rotate:55deg}to{rotate:-55deg}}
+@media(prefers-reduced-motion:reduce){#pet *{animation:none!important}}

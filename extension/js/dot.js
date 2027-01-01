@@ -3,9 +3,9 @@ const host=document.createElement('div')
 document.body.append(host)
 const root=host.attachShadow({mode:'open'})
 root.innerHTML=`<link rel="stylesheet" href="css/dot.css">
-<div id="pet"><output hidden></output><button id="bot" aria-label="Открыть Dot" title="Dot">
+<div class="station"><div class="screen">✧</div><div class="plant">☘</div></div><div class="bed"><b></b></div><div id="pet"><output hidden></output><button id="bot" aria-label="Открыть Dot" title="Dot">
 <div class="body"><i></i><i></i><b></b><em></em><em></em></div><div class="head"><div class="visor"></div></div>
-<div class="desk"><span></span></div><div class="game">✚ ••</div><small>Zzz</small></button></div>
+<div class="sign"></div><div class="game">✚ ••</div><small>Zzz</small></button></div>
 <section hidden><header><strong>◉　Dot</strong><button id="close" aria-label="Закрыть">×</button></header>
 <p id="status"></p><textarea maxlength="4000" placeholder="Что поручить Dot?" aria-label="Задача для Dot"></textarea>
 <div><button id="send">Отправить Dot</button><button id="open">Открыть Dot</button></div>
@@ -17,7 +17,7 @@ root.innerHTML=`<link rel="stylesheet" href="css/dot.css">
 <button id="rest">Припарковать</button></section>`
 const $=s=>root.querySelector(s),pet=$('#pet'),panel=$('section'),bubble=$('output')
 const facts=['Свет от Солнца идёт до Земли около восьми минут.','У осьминога три сердца.','На Венере звёздные сутки длиннее года.','Первый патент на стереолитографию выдали в 1986 году.']
-let state={},pos=0,timer,game=false,working=false
+let state={},timer,working=false,phase=0,previous,travel,alarm
 function say(s){clearTimeout(timer);bubble.textContent=s;bubble.hidden=false;timer=setTimeout(()=>bubble.hidden=true,5500)}
 const msg=s=>$('#msg').textContent=s
 const act=(id,fn)=>$(id).onclick=async()=>{try{msg('');await fn()}catch(e){msg(e.message)}}
@@ -28,7 +28,8 @@ function render(){
  $('#status').textContent=text+(state.gsTask?' · '+state.gsTask:'')
  $('#usage').textContent=state.gsUsage?state.gsUsage.text+'\n'+new Date(state.gsUsage.time).toLocaleString('ru-RU'):'Откройте ChatGPT → Настройки → Использование, затем нажмите кнопку ниже.'
  $('#rest').textContent=state.gsPark?'Разрешить движение':'Припарковать'
- pet.className=working?'busy':game?'play':'rest'
+ const signal=[state.gsStatus,state.gsTask,state.gsPark].join('|')
+ if(signal!==previous){previous=signal;phase=0;cycle()}
 }
 async function tabs(){
  const all=await chrome.tabs.query({url:'https://chatgpt.com/*'})
@@ -37,11 +38,12 @@ async function tabs(){
  if(all.some(t=>t.id===state.gsDot?.id))$('select').value=state.gsDot.id
  return all
 }
-function close(){panel.hidden=true;bubble.hidden=true}
+function close(){if(panel.hidden)return;panel.hidden=true;bubble.hidden=true;cycle()}
 $('#close').onclick=close
-$('#bot').onclick=()=>{if(!panel.hidden)return close();panel.hidden=false;bubble.hidden=true;tabs();render()}
-$('#bot').onmouseenter=()=>{if(panel.hidden)say(working?$('#status').textContent:facts[Math.floor(Math.random()*facts.length)])}
+$('#bot').onclick=()=>{if(!panel.hidden)return close();panel.hidden=false;bubble.hidden=true;tabs();render();pose('talk')}
+$('#bot').onmouseenter=()=>{if(panel.hidden){pose('wink');say(working?$('#status').textContent:facts[Math.floor(Math.random()*facts.length)])}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})
+$('#bot').onmouseleave=()=>{if(panel.hidden){clearTimeout(alarm);alarm=setTimeout(cycle,1600)}}
 act('#reload',tabs)
 act('#open',()=>chrome.tabs.create({url:'https://chatgpt.com/dots'}))
 act('#bind',async()=>{
@@ -106,15 +108,40 @@ setInterval(async()=>{
  }catch{}
 },60000)
 document.addEventListener('visibilitychange',poll)
-function move(){
- if(!panel.hidden||document.hidden||pet.matches(':hover'))return
- game=!game;render()
- if(state.gsPark||matchMedia('(prefers-reduced-motion: reduce)').matches||(!working&&game))return
- const target=Math.random()*Math.max(0,innerWidth-105)
- pet.classList.add('run')
- const anim=pet.animate([{left:pos+'px'},{left:target+'px'}],{duration:Math.abs(target-pos)*2+500,easing:'ease-in-out'})
- bubble.style.left=Math.max(0,Math.min(target,innerWidth-260))+"px";pos=target;pet.style.left=pos+'px'
- anim.onfinish=()=>pet.classList.remove('run')
+function pose(name){
+ if(travel){
+  const x=pet.getBoundingClientRect().left
+  travel.cancel();travel=null;pet.style.left=x+'px'
+ }
+ pet.className=name
+ $('.sign').textContent=({joy:'✦ ✓ ✦',think:'?',surprise:'!',worry:'⚠',tired:'▱',talk:'•••',love:'♥',coffee:'☕'})[name]||''
+ bubble.style.left=Math.max(0,Math.min(pet.offsetLeft,innerWidth-255))+'px'
 }
-setInterval(move,9000)
-window.addEventListener('resize',()=>{pos=Math.min(pos,Math.max(0,innerWidth-105));pet.style.left=pos+'px'})
+function cycle(){
+ clearTimeout(alarm)
+ if(!panel.hidden){pose('talk');return}
+ if(document.hidden||pet.matches(':hover')){alarm=setTimeout(cycle,1500);return}
+ const desk=27,bed=Math.max(0,innerWidth-130)
+ const walk=()=>Math.round(innerWidth*(.22+Math.random()*.42))
+ const tasks=state.gsStatus==='wait'?[[desk,'worry',5500],[desk,'think',4000]]:
+  [[desk,'busy',11000],[desk,'think',3600],[walk(),'surprise',2400],[desk,'busy',9500],[desk,'tired',2800]]
+ const idle=[[bed,'rest',13000],[bed,'coffee',4500],[walk(),'play',8000],[walk(),'love',3000],[desk,'think',4000],[desk,'tired',2800]]
+ const plan=working?tasks:idle
+ const finished=state.gsStatus==='done'&&phase===0
+ const [target,mood,duration]=finished?[desk,'joy',3400]:plan[(phase-(state.gsStatus==='done'?1:0))%plan.length]
+ phase++
+ const still=state.gsPark||matchMedia('(prefers-reduced-motion: reduce)').matches
+ const end=still?desk:Math.min(target,Math.max(0,innerWidth-95))
+ pose('run')
+ const start=pet.offsetLeft
+ function arrive(){
+  travel=null;pet.style.left=end+'px';pose(mood)
+  alarm=setTimeout(cycle,duration)
+ }
+ if(still||Math.abs(end-start)<10){arrive();return}
+ pet.classList.toggle('left',end<start)
+ travel=pet.animate([{left:start+'px'},{left:end+'px'}],{duration:Math.min(4500,400+Math.abs(end-start)*2.5),easing:'ease-in-out'})
+ travel.onfinish=arrive
+}
+window.addEventListener('resize',()=>{pose('think');cycle()})
+document.addEventListener('visibilitychange',cycle)
