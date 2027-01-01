@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+ <defs>
+  <radialGradient id="planet" cx=".28" cy=".14" r=".89">
+   <stop stop-color="#f6feff"/><stop offset=".23" stop-color="#86eaff"/><stop offset=".55" stop-color="#7583ff"/><stop offset=".87" stop-color="#5424ba"/><stop offset="1" stop-color="#c571ff"/>
+  </radialGradient>
+  <linearGradient id="ice"><stop stop-color="#5797ff"/><stop offset=".45" stop-color="#abffff"/><stop offset="1" stop-color="#36c8ff"/></linearGradient>
+  <linearGradient id="rose"><stop stop-color="#9d69ff"/><stop offset=".48" stop-color="#ffc0ff"/><stop offset="1" stop-color="#ec55ff"/></linearGradient>
+  <path id="arc" d="M-61 0a61 19 0 0 0 122 0"/>
+ </defs>
+ <g transform="translate(64 64)" fill="none" stroke-width="6">
+  <ellipse rx="61" ry="19" transform="rotate(32)" stroke="url(#rose)"/>
+  <ellipse rx="61" ry="19" transform="rotate(-32)" stroke="url(#ice)"/>
+  <circle r="38" fill="url(#planet)"/>
+  <g transform="rotate(32)"><use href="#arc" stroke="#452082" stroke-width="9"/><use href="#arc" stroke="url(#rose)"/></g>
+  <g transform="rotate(-32)"><use href="#arc" stroke="#342078" stroke-width="9"/><use href="#arc" stroke="url(#ice)"/></g>
+  <circle cx="46" cy="-37" r="7" fill="#efffff" stroke="#45daff" stroke-width="3"/>
+  <circle cx="-50" cy="-35" r="5" fill="#ffeaff"/>
+ </g>
+</svg>

@@ -1,7 +1,8 @@
 .gs-files{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px}.gs-files[hidden]{display:none}.gs-files span{opacity:.75}.gs-files div{display:flex;gap:5px;flex-wrap:wrap;min-width:0}.gs-files div button{overflow:hidden;text-overflow:ellipsis;max-width:180px;white-space:nowrap}.gs-hover{outline:2px dashed #85dbff;border-radius:16px}
-.orbit-brand{display:flex;align-items:center;gap:10px;font:750 22px system-ui;letter-spacing:.055em;margin-right:auto;white-space:nowrap}
-.orbit-brand img{width:44px;height:44px;filter:drop-shadow(0 2px 9px #957aff70)}
-@media(max-width:470px){.orbit-brand{font-size:15px;gap:4px}.orbit-brand img{width:29px;height:29px}}
+.orbit-brand{display:flex;align-items:center;gap:10px;margin-right:auto;white-space:nowrap}
+.orbit-brand img{width:52px;height:52px;filter:drop-shadow(0 2px 9px #957aff70)}
+.orbit-brand .wordmark{width:112px;height:auto}
+@media(max-width:470px){.orbit-brand{gap:4px}.orbit-brand .wordmark{width:76px}.orbit-brand img{width:29px;height:29px}}
 .limit-grid{display:flex;align-items:center;gap:8%}
 .meter{position:relative;display:grid;place-content:center;text-align:center;flex:none;width:clamp(74px,28%,92px);aspect-ratio:1}
 .meter:before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(#63e4e6,#7783ff var(--level),var(--glass-border) var(--level));mask:radial-gradient(closest-side,transparent calc(100% - 7px),black calc(100% - 6px))}

@@ -1595,7 +1595,10 @@ export function initSettings(ctx) {
     const text = document.createElement('p');
     text.className = 'settings-hint muted';
     text.textContent = 'O R B I T · версия '+chrome.runtime.getManifest().version;
-    wrap.append(text);
+    const credits = document.createElement('div');
+    credits.className = 'settings-hint';
+    credits.innerHTML = '1000 фактов Dot · Авторы русской Википедии, <a href="https://ru.wikipedia.org/wiki/Проект:Знаете_ли_вы/Архив_рубрики" target="_blank" rel="noopener noreferrer">«Знаете ли вы?»</a>. Подборка с изменениями оформления, без иллюстраций. Тексты доступны по лицензии <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>. Авторы каждого выпуска указаны в истории его правок.';
+    wrap.append(text, credits);
     return wrap;
   }
 

@@ -1,3 +1,4 @@
+import {nextFact} from './fact-deck.js'
 import {refreshUsage} from './usage-controls.js'
 import {permission,inside,ready,compose,usageRows} from './chat-bridge.js'
 const host=document.createElement('div')
@@ -20,11 +21,10 @@ root.innerHTML=`<link rel="stylesheet" href="css/dot.css">
 <button id="check">Обновить лимиты</button>
 <button id="idle">Снять задачу и отвязать чат</button>
 <button id="rest">Припарковать</button></footer>
-<p id="msg" role="status"></p><ol></ol><button id="all">Все задачи →</button></main></section>`
+<p id="msg" role="status"></p><a id="source" target="_blank" rel="noopener noreferrer" hidden>Источник факта · Википедия ↗</a><ol></ol><button id="all">Все задачи →</button></main></section>`
 const $=s=>root.querySelector(s),pet=$('#pet'),panel=$('section'),bubble=$('output')
 root.append(bubble)
-const facts=['Свет от Солнца идёт до Земли около восьми минут.','У осьминога три сердца.','На Венере звёздные сутки длиннее года.','Первый патент на стереолитографию выдали в 1986 году.']
-let state={},factIndex=0,working=false,phase=0,previous,travel,alarm
+let state={},speech=0,working=false,phase=0,previous,travel,alarm
 function positionBubble(){
  const head=$('.head').getBoundingClientRect()
  const center=head.left+head.width/2
@@ -40,9 +40,18 @@ function resultKey(){
 function viewed(){
  return state.gsStatus==='done'&&state.gsViewed===resultKey()
 }
-function say(){
+async function say(){
+ const request=++speech
  const showStatus=!viewed()&&(state.gsTask||working||state.gsStatus==='done')
- bubble.textContent=showStatus?$('#stage').textContent+' · '+(state.gsTask||'Dot'):facts[factIndex++%facts.length]
+ if(showStatus)bubble.textContent=$('#stage').textContent+' · '+(state.gsTask||'Dot')
+ else{
+  const [month,fact]=await nextFact()
+  if(request!==speech||!panel.hidden||!$('#bot').matches(':hover'))return
+  bubble.textContent=fact
+  const link=$('#source')
+  link.href='https://ru.wikipedia.org/wiki/Проект:Знаете_ли_вы/Архив_рубрики/'+month
+  link.hidden=false
+ }
  bubble.hidden=false
  positionBubble()
 }
@@ -114,7 +123,7 @@ $('#close').onclick=close
 $('#bot').onclick=()=>{poll();if(!panel.hidden)return close();panel.hidden=false;bubble.hidden=true;tabs();render();if(!working)pose('talk')}
 $('#bot').onmouseenter=()=>{if(panel.hidden){poll();clearTimeout(alarm);pose(working?'busy':'wink');say()}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})
-$('#bot').onmouseleave=()=>{bubble.hidden=true;if(panel.hidden){clearTimeout(alarm);alarm=setTimeout(cycle,1600)}}
+$('#bot').onmouseleave=()=>{speech++;bubble.hidden=true;if(panel.hidden){clearTimeout(alarm);alarm=setTimeout(cycle,1600)}}
 act('#result',async()=>{
  const {url,id}=state.gsDot
  const result=state.gsStatus==='done'?resultKey():null

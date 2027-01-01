@@ -31,7 +31,7 @@ ICO_PATH = BASE_DIR / "out" / "app.ico"
 EXTENSION_ICONS = BASE_DIR.parent / "extension" / "icons"
 
 ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
-PNG_SIZES = (16, 32, 48, 128)
+PNG_SIZES = (16, 32, 48, 128, 512)
 
 
 def crop_to_square(image: Image.Image) -> Image.Image:

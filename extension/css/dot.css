@@ -90,3 +90,4 @@ li span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#
 #pet:hover #activity,:host:has(section:not([hidden])) #activity{display:none}
 @keyframes dot-spin{to{transform:rotate(360deg)}}
 #result{width:100%;margin-bottom:9px;color:#8effed;background:#16595266;border-color:#65ffe16b;font-weight:600}
+#source{display:block;color:#b9b4e9;font-size:11px;margin:12px 0 0;text-underline-offset:3px}
