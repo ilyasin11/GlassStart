@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "O R B I T",
-  "version": "1.5.1",
+  "version": "1.5.4",
   "description": "O R B I T — минималистичная новая вкладка: часы+погода, поиск, ИИ, заметки, задачи, быстрые ссылки.",
-  "background": { "service_worker": "background.js" },
+  "background": { "type": "module", "service_worker": "background.js" },
   "action": {
     "default_title": "O R B I T: включён (клик — выключить)",
     "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }
@@ -14,7 +14,7 @@
       "description": "Переключить O R B I T и стандартную новую вкладку Brave"
     }
   },
-  "permissions": ["scripting", "storage", "search", "favicon", "tabs"],
+  "permissions": ["alarms", "scripting", "storage", "search", "favicon", "tabs"],
   "host_permissions": [
     "https://api.open-meteo.com/*",
     "https://geocoding-api.open-meteo.com/*",

@@ -1,3 +1,4 @@
+import {usageSettings} from '../usage-controls.js'
 import {
   DEFAULT_SETTINGS,
   buildProviderUrl,
@@ -41,9 +42,10 @@ function hexToRgb(hex) {
 }
 
 function makeSection(title, hint, ...children) {
-  const section = document.createElement('section');
+  const section = document.createElement('details');
+  section.name='orbit-settings';
   section.className = 'settings-section';
-  const heading = document.createElement('h3');
+  const heading = document.createElement('summary');
   heading.className = 'settings-title';
   heading.textContent = title;
   section.append(heading);
@@ -1592,22 +1594,30 @@ export function initSettings(ctx) {
     wrap.className = 'settings-grid';
     const text = document.createElement('p');
     text.className = 'settings-hint muted';
-    text.textContent = 'O R B I T 1.3.0. Все данные хранятся локально, сетевые запросы — только к Open-Meteo, выбранному вами ИИ и странице погоды по клику.';
+    text.textContent = 'O R B I T · версия '+chrome.runtime.getManifest().version;
     wrap.append(text);
     return wrap;
   }
 
   function render() {
     if (thumbUrl) { URL.revokeObjectURL(thumbUrl); thumbUrl = null; }
+    const active=body.querySelector('details[open] > summary')?.textContent;
     body.replaceChildren(
-      makeSection('Панели', 'Включайте нужные панели, выбирайте колонку и меняйте порядок. Изменения сразу применяются на странице.', renderWidgets()),
-      makeSection('Внешний вид', 'Матовые полупрозрачные панели: плотность, размытие, скругление, акценты и фон.', renderAppearance()),
-      makeSection('ИИ', 'Веб-режим работает без ключей. API включается вручную для OpenAI/Perplexity.', renderAi()),
-      makeSection('Новости', 'API-ключ GNews (бесплатный, gnews.io), теги, язык и частота обновления.', renderNews()),
-      makeSection('Синхронизация', 'Необязательно. Только HTTPS, по умолчанию выключено.', renderSync()),
-      makeSection('Данные', 'Экспорт, импорт и напоминание о бэкапе.', renderData()),
+      makeSection('Виджеты и расположение', 'Выберите колонку для каждого виджета. Перетаскивайте строки или используйте стрелки.', renderWidgets()),
+      makeSection('Внешний вид', 'Настройте фон, шрифт, цвета и прозрачность карточек.', renderAppearance()),
+      makeSection('Лимиты ChatGPT', 'ORBIT открывает страницу использования в фоновой вкладке и закрывает её после проверки. Войдите в ChatGPT в этом браузере.', usageSettings()),
+      makeSection('ИИ и сервисы', 'Выберите сервис для запросов. В веб-режиме ключ не нужен.', renderAi()),
+      makeSection('Новости', 'Источники, язык, темы и частота обновления.', renderNews()),
+      makeSection('Синхронизация', 'По умолчанию выключена. Для подключения нужен адрес HTTPS.', renderSync()),
+      makeSection('Резервные копии', 'Экспорт, восстановление и напоминания.', renderData()),
       makeSection('О расширении', '', renderAbout()),
     );
+    for(const group of body.querySelectorAll(':scope > details')){
+      group.open=group.firstElementChild.textContent===active;
+      group.firstElementChild.addEventListener('click',()=>requestAnimationFrame(()=>{
+        if(group.open)body.scrollTop+=group.getBoundingClientRect().top-body.getBoundingClientRect().top-10;
+      }));
+    }
   }
 
   function open() {

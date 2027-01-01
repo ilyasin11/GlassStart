@@ -1,3 +1,4 @@
+import './js/usage-worker.js'
 const EXT_NEWTAB_URL = chrome.runtime.getURL('newtab.html');
 const NATIVE_NTP_URL = 'chrome://newtab/';
 const isNative = (u = '') => /^(chrome|brave):\/\/newtab\/?/.test(u);
@@ -55,3 +56,69 @@ chrome.storage.onChanged.addListener((changes, area) => {
 chrome.runtime.onInstalled.addListener(updateBadge);
 chrome.runtime.onStartup.addListener(updateBadge);
 updateBadge();
+import {inside,dotState} from './js/chat-bridge.js'
+
+let checking
+function syncDot(){
+ if(!checking)checking=inspectDot().catch(console.warn).finally(()=>{checking=null})
+ return checking
+}
+async function inspectDot(){
+ const store=chrome.storage.local
+ const state=await store.get(['gsDot','gsTask','gsStatus','gsTaskStart','gsHistory','gsTurn','gsSending'])
+ const binding=state.gsDot
+ if(!binding||!binding.url?.startsWith('https://chatgpt.com/')||Date.now()-state.gsSending<45000)return
+ const tabs=await chrome.tabs.query({url:'https://chatgpt.com/*'})
+ const tab=tabs.find(t=>t.id===binding.id&&t.url===binding.url)
+  ||tabs.find(t=>t.url===binding.url)
+  ||tabs.find(t=>t.id===binding.id&&state.gsTask)
+ const patch={}
+ let snapshot
+ if(tab){
+  try{snapshot=await inside(tab.id,dotState,tab.url,true)}catch{}
+ }
+ const matches=snapshot?.task&&snapshot.task===state.gsTask?.replace(/\s+/g,' ').trim()
+ const moved=tab?.url!==binding.url
+ if(!tab||!snapshot||(moved&&!matches)){
+  if(state.gsStatus==='busy'&&(!tab||!state.gsTaskStart||Date.now()-state.gsTaskStart>30000))patch.gsStatus='unknown'
+ }else{
+  // Do not mistake the preceding reply for the newly submitted task.
+  if(state.gsTask&&!matches&&(!snapshot.task||(!state.gsTurn&&state.gsTaskStart&&state.gsStatus!=='done'))){
+   if(snapshot.status!=='busy'||snapshot.task){
+    if(state.gsStatus==='busy'&&Date.now()-state.gsTaskStart>30000)patch.gsStatus='unknown'
+    else return
+   }
+  }
+  if(!patch.gsStatus){
+  if(moved||tab.id!==binding.id)patch.gsDot={id:tab.id,url:tab.url}
+  if(snapshot.task&&(!matches||(state.gsTurn&&state.gsTurn!==snapshot.key&&!moved&&!tab.url.includes('/dots/')))){
+   if(state.gsTask)patch.gsHistory=[{name:state.gsTask,status:state.gsStatus==='done'?'done':'archived'},...(state.gsHistory||[])].slice(0,30)
+   patch.gsTask=snapshot.task
+   patch.gsTaskStart=Date.now()
+  }
+  if(snapshot.task&&snapshot.key!==state.gsTurn)patch.gsTurn=snapshot.key
+  if(snapshot.status!==state.gsStatus){
+   if(snapshot.status!=='unknown'||state.gsStatus!=='busy'||Date.now()-state.gsTaskStart>30000)
+    patch.gsStatus=snapshot.status
+  }
+  }
+ }
+ if(!Object.keys(patch).length)return
+ const current=await store.get(['gsDot','gsTaskStart','gsSending'])
+ if(current.gsDot?.id===binding.id&&current.gsDot.url===binding.url&&current.gsTaskStart===state.gsTaskStart&&current.gsSending===state.gsSending)
+  await store.set(patch)
+}
+chrome.runtime.onMessage.addListener((message,sender,respond)=>{
+ if(message?.type!=='dot-change')return
+ syncDot().then(()=>respond(true))
+ return true
+})
+chrome.tabs.onUpdated.addListener(async(id,change)=>{
+ if(!change.url&&change.status!=='complete')return
+ const {gsDot}=await chrome.storage.local.get('gsDot')
+ if(gsDot&&(gsDot.id===id||gsDot.url===change.url))syncDot()
+})
+chrome.tabs.onRemoved.addListener(async id=>{
+ const {gsDot}=await chrome.storage.local.get('gsDot')
+ if(gsDot?.id===id)syncDot()
+})

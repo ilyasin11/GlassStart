@@ -1,20 +1,26 @@
-import {permission,inside,ready,compose,dotState,readUsage} from './chat-bridge.js'
+import {refreshUsage} from './usage-controls.js'
+import {permission,inside,ready,compose,usageRows} from './chat-bridge.js'
 const host=document.createElement('div')
+host.className='orbit-pet'
 document.body.append(host)
 const root=host.attachShadow({mode:'open'})
 root.innerHTML=`<link rel="stylesheet" href="css/dot.css">
-<div class="station"><div class="screen">✧</div><div class="plant">☘</div></div><div class="bed"><b></b></div><div id="pet"><output hidden></output><button id="bot" aria-label="Открыть Dot">
+<div class="station"><div class="screen">✧</div><div class="plant">☘</div></div><div class="bed"><b></b></div><div id="pet"><span id="activity" hidden></span><output hidden></output><button id="bot" aria-label="Открыть Dot">
 <div class="body"><i></i><i></i><b></b><em></em><em></em></div><div class="head"><div class="visor"></div></div>
 <div class="sign"></div><div class="game">✚ ••</div><small>Zzz</small></button></div>
-<section hidden><header><strong>◉　Dot</strong><button id="close" aria-label="Закрыть">×</button></header>
-<p id="status"></p><textarea maxlength="4000" placeholder="Что поручить Dot?" aria-label="Задача для Dot"></textarea>
-<div><button id="send">Отправить Dot</button><button id="open">Открыть Dot</button></div>
+<section hidden><header><img src="icons/48.png" width="28" alt=""><strong>DOT</strong><span id="badge"></span><button id="gear" aria-label="Настройки Dot">⚙</button><button id="close" aria-label="Закрыть">×</button></header>
+<article><aside><b id="stage"></b><span id="title"></span><progress max="1"></progress><small id="elapsed"></small></aside></article>
+<main><button hidden id="result"></button><button id="add">＋　Поставить задачу Dot</button>
+<form hidden><textarea maxlength="4000" placeholder="Что поручить Dot?" aria-label="Задача для Dot"></textarea>
+<button type="button" id="send">Отправить Dot</button></form>
+<footer hidden><button id="open">Открыть Dot</button>
 <label>Вкладка с диалогом Dot<select aria-label="Вкладка Dot"></select></label>
 <div><button id="reload">Обновить список</button><button id="bind">Привязать чат</button></div>
 <hr><strong>Лимиты ChatGPT</strong><p id="usage"></p>
-<button id="check">Считать из открытых настроек</button>
-<p id="msg" role="status"></p><button id="idle">Снять задачу с виджета</button>
-<button id="rest">Припарковать</button></section>`
+<button id="check">Обновить лимиты</button>
+<button id="idle">Снять задачу и отвязать чат</button>
+<button id="rest">Припарковать</button></footer>
+<p id="msg" role="status"></p><ol></ol><button id="all">Все задачи →</button></main></section>`
 const $=s=>root.querySelector(s),pet=$('#pet'),panel=$('section'),bubble=$('output')
 root.append(bubble)
 const facts=['Свет от Солнца идёт до Земли около восьми минут.','У осьминога три сердца.','На Венере звёздные сутки длиннее года.','Первый патент на стереолитографию выдали в 1986 году.']
@@ -28,9 +34,15 @@ function positionBubble(){
  bubble.style.bottom=(innerHeight-head.top+18)+'px'
  bubble.style.setProperty('--tip',(center-x)+'px')
 }
+function resultKey(){
+ return JSON.stringify([state.gsDot?.url,state.gsTaskStart,state.gsTask])
+}
+function viewed(){
+ return state.gsStatus==='done'&&state.gsViewed===resultKey()
+}
 function say(){
- const showStatus=working||state.gsStatus==='wait'||state.gsStatus==='done'
- bubble.textContent=showStatus?$('#status').textContent:facts[factIndex++%facts.length]
+ const showStatus=!viewed()&&(state.gsTask||working||state.gsStatus==='done')
+ bubble.textContent=showStatus?$('#stage').textContent+' · '+(state.gsTask||'Dot'):facts[factIndex++%facts.length]
  bubble.hidden=false
  positionBubble()
 }
@@ -38,13 +50,42 @@ const msg=s=>$('#msg').textContent=s
 const act=(id,fn)=>$(id).onclick=async()=>{try{msg('');await fn()}catch(e){msg(e.message)}}
 async function save(patch){await chrome.storage.local.set(patch);Object.assign(state,patch);render()}
 function render(){
- working=state.gsStatus==='busy'||(!!state.gsTask&&state.gsStatus!=='done')
- const text=({done:'Ответ появился в диалоге',busy:'Dot работает',wait:'Нужен ответ',unknown:state.gsTask?'Запрос передан · статус не подтверждён':'Статус недоступен'})[state.gsStatus]||'Нет отслеживаемых задач'
- $('#status').textContent=text+(state.gsTask?' · '+state.gsTask:'')
- $('#usage').textContent=state.gsUsage?state.gsUsage.text+'\n'+new Date(state.gsUsage.time).toLocaleString('ru-RU'):'Откройте ChatGPT → Настройки → Использование, затем нажмите кнопку ниже.'
+ working=['busy','wait'].includes(state.gsStatus)
+ const status=state.gsStatus
+ const label=viewed()?'Свободен':({done:'Ответ готов',busy:'Работает',wait:'Ждёт ответа'})[status]||(state.gsTask?'Статус неизвестен':'Свободен')
+ const activity=$('#activity')
+ activity.hidden=viewed()||!(working||status==='done')
+ activity.textContent=label
+ activity.dataset.status=status
+ $('#result').hidden=!state.gsDot||(!state.gsTask&&!working)
+ $('#result').textContent=viewed()?'Открыть последний ответ →':status==='done'?'Посмотреть результат →':status==='wait'?'Ответить Dot →':'Открыть задачу →'
+ $('#badge').textContent=label
+ $('#stage').textContent=viewed()?'Чем помочь?':status==='busy'?'Выполняю задачу':state.gsTask?label:'Чем помочь?'
+ $('#title').textContent=viewed()?'Поставьте новую задачу':state.gsTask||(state.gsDot?'Поставьте новую задачу':'Привяжите чат в настройках')
+ const bar=$('progress')
+ bar.hidden=viewed()||!['busy','done'].includes(status)
+ if(status==='done')bar.value=1
+ else bar.removeAttribute('value')
+ const started=state.gsTaskStart
+ $('#elapsed').textContent=started&&status==='busy'?'◷  В работе '+Math.floor((Date.now()-started)/60000)+' мин':''
+ const items=[...(state.gsTask?[{name:state.gsTask,status}]:[]),...(state.gsHistory||[]).filter((t,i)=>i||t.name!==state.gsTask)]
+ const list=$('ol')
+ list.replaceChildren()
+ for(const item of items.slice(0,expanded?items.length:3)){
+  const li=document.createElement('li')
+  const name=document.createElement('span')
+  name.textContent=item.name
+  li.title=item.name
+  li.dataset.status=item.status
+  li.append(name,({done:'✓',busy:'◌',wait:'?',unknown:'…',archived:'–'})[item.status]||'○')
+  list.append(li)
+ }
+ $('#all').hidden=items.length<=3
+ $('#all').textContent=expanded?'Свернуть ↑':'Все задачи →'
+ $('#usage').textContent=usageRows(state.gsUsage?.text).map(r=>r.label+' · осталось '+r.value+'%').join('\n')||'Нажмите «Обновить лимиты».'
  $('#rest').textContent=state.gsPark?'Разрешить движение':'Припарковать'
- const signal=[state.gsStatus,state.gsTask,state.gsPark].join('|')
- if(!bubble.hidden){if(signal!==previous)say();return}
+ const signal=[viewed(),state.gsStatus,state.gsTask,state.gsPark].join('|')
+ if(!bubble.hidden){if(signal!==previous){previous=signal;say()}return}
  if(signal!==previous){previous=signal;phase=0;cycle()}
 }
 async function tabs(){
@@ -54,12 +95,40 @@ async function tabs(){
  if(all.some(t=>t.id===state.gsDot?.id))$('select').value=state.gsDot.id
  return all
 }
+let expanded=false
+$('#gear').onclick=()=>{$('footer').hidden=!$('footer').hidden}
+$('#add').onclick=()=>{
+ $('form').hidden=!$('form').hidden
+ if(!$('form').hidden){
+  $('footer').hidden=!!state.gsDot
+  $('textarea').focus()
+ }
+}
+$('#all').onclick=()=>{expanded=!expanded;render()}
+function archive(){
+ const history=state.gsHistory||[]
+ return state.gsTask?[{name:state.gsTask,status:state.gsStatus==='done'?'done':'archived'},...history].slice(0,30):history
+}
 function close(){if(panel.hidden)return;panel.hidden=true;bubble.hidden=true;cycle()}
 $('#close').onclick=close
-$('#bot').onclick=()=>{if(!panel.hidden)return close();panel.hidden=false;bubble.hidden=true;tabs();render();pose('talk')}
-$('#bot').onmouseenter=()=>{if(panel.hidden){clearTimeout(alarm);pose('wink');say()}}
+$('#bot').onclick=()=>{poll();if(!panel.hidden)return close();panel.hidden=false;bubble.hidden=true;tabs();render();if(!working)pose('talk')}
+$('#bot').onmouseenter=()=>{if(panel.hidden){poll();clearTimeout(alarm);pose(working?'busy':'wink');say()}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})
 $('#bot').onmouseleave=()=>{bubble.hidden=true;if(panel.hidden){clearTimeout(alarm);alarm=setTimeout(cycle,1600)}}
+act('#result',async()=>{
+ const {url,id}=state.gsDot
+ const result=state.gsStatus==='done'?resultKey():null
+ const tabs=await chrome.tabs.query({url:'https://chatgpt.com/*'})
+ const target=tabs.find(t=>t.id===id&&t.url===url)||tabs.find(t=>t.url===url)
+ if(target){
+  await chrome.windows.update(target.windowId,{focused:true})
+  await chrome.tabs.update(target.id,{active:true})
+ }else await chrome.tabs.create({url,active:true})
+ if(result){
+  await save({gsViewed:result})
+  close()
+ }
+})
 act('#reload',tabs)
 act('#open',()=>chrome.tabs.create({url:'https://chatgpt.com/dots'}))
 act('#bind',async()=>{
@@ -68,8 +137,9 @@ act('#bind',async()=>{
  await permission()
  const tab=await ready(id)
  if(!confirm('Привязать к Dot вкладку «'+tab.title+'»? Убедитесь, что это нужный диалог.'))return
- await save({gsDot:{id,url:tab.url},gsTask:'',gsStatus:'unknown'})
- msg('Диалог привязан. После закрытия вкладки выберите его заново.')
+ await save({gsHistory:archive(),gsDot:{id,url:tab.url},gsTurn:null,gsTaskStart:0,gsTask:'',gsStatus:'unknown'})
+ await poll()
+ msg('Диалог привязан.')
 })
 act('#send',async()=>{
  const input=$('textarea'),prompt=input.value.trim()
@@ -79,35 +149,29 @@ act('#send',async()=>{
  try{
   const tab=await ready(id)
   if(tab.url!==url)throw Error('Вкладка изменилась. Привяжите диалог повторно.')
+  await save({gsSending:Date.now()})
+  const origin=await chrome.tabs.getCurrent()
   await chrome.tabs.update(id,{active:true})
   const result=await inside(id,compose,prompt,[],url)
   if(!result.sent)throw Error('Проверьте отправку во вкладке Dot.')
   input.value=''
-  await save({gsTask:prompt.slice(0,110),gsStatus:'unknown'})
+  $('form').hidden=true
+  await save({gsHistory:archive(),gsTaskStart:Date.now(),gsTask:prompt.replace(/\s+/g,' ').slice(0,110),gsTurn:null,gsStatus:'busy'})
+  close()
+  if(origin?.windowId===tab.windowId&&(await chrome.tabs.get(id)).active)await chrome.tabs.update(origin.id,{active:true})
+ }finally{
+  $('#send').disabled=false
+  await save({gsSending:0})
   await poll()
- }finally{$('#send').disabled=false}
+ }
 })
 act('#idle',()=>save({gsTask:'',gsStatus:'',gsDot:null}))
 act('#rest',()=>save({gsPark:!state.gsPark}))
-act('#check',async()=>{
- await permission()
- for(const tab of await tabs()){
-  try{
-   const lines=await inside(tab.id,readUsage)
-   if(lines.length)return save({gsUsageTab:tab.id,gsUsage:{text:lines.join('\n'),time:Date.now()}})
-  }catch{}
- }
- msg('Проценты не найдены. Проверьте раздел «Использование» в открытой вкладке ChatGPT.')
-})
+act('#check',()=>refreshUsage($('#check'),$('#msg')))
 async function poll(){
- if(!state.gsDot||document.hidden)return
- const {id,url}=state.gsDot
- let status='unknown'
- try{status=await inside(id,dotState,url,state.gsTask)}catch{}
- if(status==='reply')status=state.gsTask?'done':'unknown'
- if(state.gsDot?.id===id&&status!==state.gsStatus)await save({gsStatus:status})
+ if(state.gsDot)await chrome.runtime.sendMessage({type:'dot-change'}).catch(()=>{})
 }
-const keys=['gsDot','gsTask','gsStatus','gsPark','gsUsage','gsUsageTab']
+const keys=['gsViewed','gsHistory','gsTaskStart','gsDot','gsTask','gsStatus','gsPark','gsUsage']
 chrome.storage.onChanged.addListener((changes,area)=>{
  if(area!=='local')return
  for(const k of keys)if(changes[k])state[k]=changes[k].newValue
@@ -115,14 +179,8 @@ chrome.storage.onChanged.addListener((changes,area)=>{
 })
 state=await chrome.storage.local.get(keys)
 render();poll()
-setInterval(poll,12000)
-setInterval(async()=>{
- if(document.hidden||!state.gsUsageTab)return
- try{
-  const lines=await inside(state.gsUsageTab,readUsage)
-  if(lines.length)await save({gsUsage:{text:lines.join('\n'),time:Date.now()}})
- }catch{}
-},60000)
+setInterval(()=>{if(!document.hidden)poll()},4000)
+setInterval(()=>{if(!panel.hidden&&working)render()},30000)
 document.addEventListener('visibilitychange',poll)
 function pose(name){
  if(travel){
@@ -134,7 +192,7 @@ function pose(name){
 }
 function cycle(){
  clearTimeout(alarm)
- if(!panel.hidden){pose('talk');return}
+ if(!panel.hidden&&!working){pose('talk');return}
  if(document.hidden||pet.matches(':hover')){alarm=setTimeout(cycle,1500);return}
  const desk=27,bed=Math.max(0,innerWidth-130)
  const walk=()=>Math.round(innerWidth*(.22+Math.random()*.42))
@@ -142,10 +200,11 @@ function cycle(){
   [[desk,'busy',11000],[desk,'think',3600],[walk(),'surprise',2400],[desk,'busy',9500],[desk,'tired',2800]]
  const idle=[[bed,'rest',13000],[bed,'coffee',4500],[walk(),'play',8000],[walk(),'love',3000],[desk,'think',4000],[desk,'tired',2800]]
  const plan=working?tasks:idle
- const finished=state.gsStatus==='done'&&phase===0
- const [target,mood,duration]=finished?[desk,'joy',3400]:plan[(phase-(state.gsStatus==='done'?1:0))%plan.length]
+ const notify=state.gsStatus==='done'&&!viewed()
+ const finished=notify&&phase===0
+ const [target,mood,duration]=finished?[desk,'joy',3400]:plan[(phase-(notify?1:0))%plan.length]
  phase++
- const still=state.gsPark||matchMedia('(prefers-reduced-motion: reduce)').matches
+ const still=working||state.gsPark||matchMedia('(prefers-reduced-motion: reduce)').matches
  const end=still?desk:Math.min(target,Math.max(0,innerWidth-95))
  pose('run')
  const start=pet.offsetLeft
