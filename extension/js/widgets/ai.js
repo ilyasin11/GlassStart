@@ -1,3 +1,4 @@
+import {attachmentBox} from '../attachments.js';
 import { store } from '../storage.js';
 import { buildProviderUrl, normalizeAiProviders } from '../storage.js';
 
@@ -100,6 +101,8 @@ export function mount(root, ctx) {
   const historyToggle = root.querySelector('[data-history-toggle]');
   const historyCount = root.querySelector('[data-history-count]');
 
+  const attachments=attachmentBox(form,input,showError);
+  let sending=false;
   let historyCollapsed = store.state.settings.ai.historyCollapsed !== false;
 
   function applyHistoryState() {
@@ -160,6 +163,7 @@ export function mount(root, ctx) {
   }
 
   function updateHint() {
+    attachments.visible(getCurrentProvider()?.id==="chatgpt");
     const p = getCurrentProvider();
     if (!p) {
       hintEl.textContent = 'Нет активных сервисов';
@@ -322,7 +326,7 @@ export function mount(root, ctx) {
     return e.message || 'Ошибка API';
   }
 
-  async function runApi(entry) {
+  async function runApi(entry,content=entry.prompt) {
     const s = store.state.settings.ai;
     const isOpenAI = entry.provider === 'chatgpt';
     const isPerplexity = entry.provider === 'perplexity';
@@ -371,7 +375,7 @@ export function mount(root, ctx) {
           model,
           messages: [
             { role: 'system', content: 'Ты краткий и полезный ассистент. Отвечай на языке пользователя.' },
-            { role: 'user', content: entry.prompt },
+            { role: 'user', content },
           ],
           stream: true,
         }),
@@ -415,7 +419,8 @@ export function mount(root, ctx) {
 
   async function submit() {
     hideError();
-    const prompt = input.value.trim();
+    if(sending||controller)return;
+    const prompt = input.value.trim() || (attachments.count?'Проанализируй вложения.':'');
     if (!prompt) return input.focus();
 
     const p = getCurrentProvider();
@@ -427,6 +432,22 @@ export function mount(root, ctx) {
     const hasQuery = p.url.includes('{query}');
     const isApiProvider = (p.id === 'perplexity' || p.id === 'chatgpt') && store.state.settings.ai.apiEnabled;
 
+    let content=prompt;
+    if(attachments.count){
+      if(p.id!=='chatgpt')return showError('Переключитесь на ChatGPT и удалите вложения или отправьте их там.');
+      if(isApiProvider&&!store.state.settings.ai.openaiKey)return showError('Укажите ключ OpenAI или отключите режим API.');
+      sending=true;
+      sendBtn.disabled=true;
+      input.readOnly=true;
+      form.querySelector('.gs-files').inert=true;
+      try{
+        content=await attachments.prepare(isApiProvider,prompt);
+        if(!isApiProvider){
+          input.value='';syncClear();attachments.clear();ctx.toast('Запрос передан ChatGPT');return;
+        }
+      }catch(e){showError(e.message);return}
+      finally{sending=false;sendBtn.disabled=false;input.readOnly=false;form.querySelector('.gs-files').inert=false}
+    }
     // API mode (only for OpenAI/Perplexity)
     if (isApiProvider) {
       const entry = {
@@ -444,7 +465,10 @@ export function mount(root, ctx) {
         renderHistory();
         input.value = '';
         syncClear();
-        runApi(entry);
+        form.querySelector('.gs-files').inert=true;
+        try{await runApi(entry,content)}finally{form.querySelector('.gs-files').inert=false}
+        if(!entry.error)attachments.clear();
+        else if(attachments.count){input.value=prompt;syncClear();showError(entry.error)}
       } catch (e) { showError(`Запрос: ${e.message}`); }
       return;
     }

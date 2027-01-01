@@ -1,0 +1,27 @@
+:host{font:14px system-ui;color:white} [hidden]{display:none!important}
+#pet,section,output{position:fixed;z-index:2147483600}#pet{bottom:8px;left:8px;filter:drop-shadow(0 6px 6px #0006)}
+#bot{position:relative;width:90px;height:95px;background:none;border:0;cursor:pointer}
+#bot div,#bot i,#bot em,#bot small{position:absolute}
+.head,.body,.body i,.body em{background:radial-gradient(circle at 30% 23%,white,#cbdafc 50%,#665d9c 95%);box-shadow:inset 0 1px 3px white}
+.head{top:12px;left:13px;width:62px;height:47px;border-radius:46%;animation:bob 2s infinite ease-in-out}
+.head:before{content:'';position:absolute;top:-9px;left:28px;width:7px;height:10px;border-radius:7px;background:#60f9ff;box-shadow:0 0 9px cyan}
+.visor{inset:7px 6px 8px;background:linear-gradient(160deg,#27335e,#060923);border-radius:23px}
+.visor:before,.visor:after{content:'';position:absolute;top:10px;left:12px;width:6px;height:12px;border-radius:7px;background:#7fffff;box-shadow:0 0 9px #0ff;animation:blink 4s infinite}
+.visor:after{left:32px}.body{top:51px;left:24px;width:40px;height:32px;border-radius:40%}
+.body b{display:block;width:13px;height:6px;background:#28ebff;border-radius:4px;margin:15px auto}
+.body i{width:11px;height:19px;border-radius:8px;left:-7px;top:6px}.body i+i{left:36px}
+.body em{width:18px;height:11px;border-radius:12px;top:27px;left:0}.body em+em{left:22px}
+#bot small{top:0;right:0;color:white;text-shadow:0 1px 4px #38215b;font-weight:bold;animation:bob 2s infinite}
+#bot small,.desk,.game{display:none}.rest small,.busy .desk,.play .game{display:block}
+.rest .head{transform-origin:bottom;rotate:12deg}.rest .visor:before,.rest .visor:after{height:3px;top:17px}
+.desk{width:84px;left:4px;bottom:10px;height:6px;background:#bb97ff;border-radius:6px}
+.desk span{display:block;background:linear-gradient(120deg,#5a5687,#191535);width:43px;height:25px;border:1px solid #90abfa;position:absolute;bottom:5px;left:28px;border-radius:5px;transform:skew(-10deg)}
+.desk span:after{content:'◎';color:cyan;font-size:18px}
+.game{bottom:16px;left:21px;padding:2px 6px;background:#202445;color:#9cfffa;border-radius:13px;animation:bob .5s infinite}
+.run .desk,.run .game,.run small{display:none}.run .body em,.busy .body i{animation:step .22s infinite alternate}.run .body em+em,.busy .body i+i{animation-delay:-.22s}
+.run .head{animation:bob .3s infinite}
+@keyframes step{to{transform:translateY(-8px) rotate(25deg)}}@keyframes bob{50%{translate:0 -4px}}@keyframes blink{95%,100%{scale:1}97%{scale:1 .1}}
+section,output{background:linear-gradient(135deg,#313051ee,#11152bf5);border:1px solid #fff4;box-shadow:0 12px 50px #0005,inset 0 1px #fff3;border-radius:23px;backdrop-filter:blur(24px);padding:16px;overflow-wrap:anywhere}
+section{bottom:104px;left:14px;width:min(350px,85vw);max-height:70vh;overflow:auto}output{bottom:107px;left:0;width:210px;pointer-events:none}
+header,section div{display:flex;align-items:center;justify-content:space-between;gap:6px}strong{font-size:17px}p{white-space:pre-line;color:#d9defe}button,textarea,select{font:inherit;color:white;border:1px solid #fff2;background:#ffffff14;border-radius:12px;padding:9px;cursor:pointer}textarea,select{display:block;width:100%;box-sizing:border-box;margin:8px 0}textarea{resize:vertical;cursor:text}option{background:#242340}label{display:block;margin-top:12px}hr{border:0;border-top:1px solid #fff3;margin:15px 0}#send,button:hover{background:#7552cf}#msg{color:#8df9df}
+@media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important}}
